@@ -121,6 +121,14 @@ export class LocalPlayer {
     this.collider.setTranslation({ x: this.position.x, y: this.position.y + this.center, z: this.position.z });
   }
 
+  /** Hareketli platform / yürüyen bant oyuncuyu üç eksende taşır */
+  shift3(dx, dy, dz) {
+    this.position.x += dx;
+    this.position.y += dy;
+    this.position.z += dz;
+    this.collider.setTranslation({ x: this.position.x, y: this.position.y + this.center, z: this.position.z });
+  }
+
   /** Kancayı point noktasına at: oyuncu oraya çekilir */
   startHook(point) {
     this.hook = { p: new THREE.Vector3(point.x, point.y, point.z), until: performance.now() + HOOK.MAX_TIME, best: Infinity, stuck: 0 };

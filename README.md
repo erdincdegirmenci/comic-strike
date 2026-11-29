@@ -1,6 +1,6 @@
 # COMIC STRIKE WEB
 
-Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı ve Silah Yarışı modları; 8 harita, 21 silah ve bomba, pratik botları, oda kodu ile lobi, sunucu doğrulamalı hasar ve skor.
+Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı ve Silah Yarışı modları; 9 harita, 21 silah ve bomba, pratik botları, oda kodu ile lobi, sunucu doğrulamalı hasar ve skor.
 
 ![Şehir Arenası](docs/images/sehir-arenasi.jpg)
 
@@ -24,14 +24,19 @@ Sunucunun ayakta olup olmadığını şuradan görebilirsin: https://comic-strik
 | **Silah seçimi:** dönen 3B önizleme ve değerler | **Havuz Partisi** |
 | ![Sıfır Yerçekimi: cam koridor](docs/images/sifir-yercekimi-cam-koridor.jpg) | ![Sıfır Yerçekimi: reaktör](docs/images/sifir-yercekimi-reaktor.jpg) |
 | **Sıfır Yerçekimi:** cam koridor | **Sıfır Yerçekimi:** B bölgesi, reaktör odası |
-| ![Dev Oda](docs/images/dev-oda.jpg) | |
-| **Dev Oda:** kitaplığın üst rafından görünüm | |
+| ![Dev Oda](docs/images/dev-oda.jpg) | ![NEO-İST Fabrika](docs/images/neo-ist-fabrika.jpg) |
+| **Dev Oda:** kitaplığın üst rafından görünüm | **NEO-İST Fabrika:** robot fabrikasının kapısı, hologram pano |
+| ![NEO-İST Fabrika: içerisi](docs/images/neo-ist-fabrika-ici.jpg) | ![NEO-İST Fabrika: üretim hatası](docs/images/neo-ist-alarm.jpg) |
+| **NEO-İST Fabrika:** yürüyen bantlar, robot kollar, uyuyan dev mech, portallar ve taret | **NEO-İST Fabrika:** üretim hatası alarmı, fabrikadan çıkan robotlar ve lazer kapı |
+| ![NEO-İST Fabrika: çatılar](docs/images/neo-ist-cati.jpg) | ![NEO-İST Fabrika: gece](docs/images/neo-ist-gece.jpg) |
+| **NEO-İST Fabrika:** kule çatısından cam köprü ve neon şehir | **NEO-İST Fabrika:** gece çökünce yanan sokak lambaları |
 
 ## Öne çıkanlar
 
 - **Çizgi roman görünümü:** toon gölgelendirme, el çizimi konturlar, kâğıt dokusu, KAPOW! / BLAM! yazıları, mürekkep lekeleri.
 - **5 oyun modu:** Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı.
-- **8 harita:** şehirden uzay istasyonuna, havuz partisinden dev bir çocuk odasına.
+- **9 harita:** şehirden uzay istasyonuna, havuz partisinden dev bir çocuk odasına ve neon bir robot fabrikasına.
+- **NEO-İST Fabrika (bilim kurgu):** iki katlı neon mahalle; yürüyen bantlar, inen robot kollar, maçın son dakikasında uyanan dev mech, asansörler, kargo drone'ları, çatılar arası uçan arabalar, çatıya ışınlayan portallar, lazer kapılar, hacklenebilir taret ve hologram panolar, bombayla kırılan cam köprüler, can kutusu düşüren otomatlar ve ışıkları söndüren EMP. Maç ilerledikçe gece çöker; arada bir **üretim hatası alarmı** çalar ve fabrikadan herkese ateş eden robotlar çıkar (vurulunca mermi kutusu düşürürler).
 - **21 silah ve bomba:** tüfekler, pompalı, bazuka, AWP, alev silahı, dondurucu, tabancalar, bıçak, mayın, molotof, flaş, sahte kopya ve daha fazlası.
 - **Kanca (F):** çatılara ve raflara fırlayıp tırman.
 - **Vuruş bölgeleri:** kafaya vuruş çok daha fazla, bacağa daha az hasar verir.

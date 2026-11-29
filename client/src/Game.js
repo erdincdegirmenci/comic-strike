@@ -24,6 +24,7 @@ import {
 import { solidsOf } from "@comic-strike/shared/maps.js";
 import { stepGrenade, stepRocket } from "@comic-strike/shared/grenade.js";
 import { trainCarry, trainSolids } from "@comic-strike/shared/train.js";
+import { carryOf, gadgetSolids, portalAt, moverPos, nightLevel, TURRET, PORTAL, NIGHT } from "@comic-strike/shared/gadgets.js";
 import { LocalPlayer } from "./player/LocalPlayer.js";
 import { RemotePlayer } from "./player/RemotePlayer.js";
 import { Weapon } from "./player/Weapon.js";
@@ -143,6 +144,16 @@ export class Game {
     this.lastSpraySound = 0;
     this.deathInfo = null; // ölüm ekranı: {w, dist}
     this.chatting = false; // sohbet kutusu açık: hareket / ateş yok
+    // Harita düzenekleri (NEO-İST Fabrika)
+    this.mapState = null; // sunucudan gelen düzenek durumu (EMP, cam, taret, hack, mech)
+    this.mapStateAt = 0;
+    this.gadgetT = null;
+    this.portalReady = 0;
+    this.hackStart = 0;
+    this.hackNote = 0;
+    this.nearTerminal = false;
+    this.termHint = false;
+    this.dark = 0;
   }
 
   // ---------------- Ağ olayları ----------------
@@ -178,7 +189,10 @@ export class Game {
     on(MSG.MATCH_END, this.onMatchEnd);
     on(MSG.FLAG, this.onFlag);
     on(MSG.MARKED, this.onMarked);
-    on(MSG.DROP, (d) => this.drops.add(d.id, d.p));
+    on(MSG.DROP, (d) => this.drops.add(d.id, d.p, d.k));
+    on(MSG.MAP_STATE, this.onMapState);
+    on(MSG.GADGET_FX, this.onGadgetFx);
+    on(MSG.ROBOTS, (d) => this.world.gadgets?.setRobots(d.r));
     on(MSG.PICKUP, this.onPickup);
     on(MSG.REWARD, this.onReward);
     on(MSG.DECOY, this.onDecoy);
@@ -405,7 +419,11 @@ export class Game {
 
   onPickup(d) {
     const pos = this.drops.remove(d.id);
-    if (d.by === this.myId && d.reserve) {
+    if (d.by === this.myId && d.hp !== undefined) {
+      this.hp = d.hp;
+      this.sfx.pickup();
+      this.hud.flagNotice("+ CAN", "good");
+    } else if (d.by === this.myId && d.reserve) {
       Object.assign(this.weapon.reserve, d.reserve);
       this.sfx.pickup();
       this.hud.flagNotice("+ MERMİ", "good");
@@ -721,7 +739,213 @@ export class Game {
   /** Harita + (varsa) hareketli trenin şu anki kutuları: bomba / roket yörüngesi için */
   get liveSolids() {
     const t = this.world.map.train;
-    return t ? this.solids.concat(trainSolids(t, this.serverNow)) : this.solids;
+    let s = t ? this.solids.concat(trainSolids(t, this.serverNow)) : this.solids;
+    if (this.world.map.gadgets) s = s.concat(gadgetSolids(this.world.map, this.serverNow, this.gadgetSt));
+    return s;
+  }
+
+  // ---------------- Harita düzenekleri (asansör, araba, drone, bant, portal, EMP, hack...) ----------------
+
+  /** gadgetSolids için durum: kırık camlar + mech uyanma anı */
+  get gadgetSt() {
+    const s = this.mapState;
+    return { broken: new Set(s?.gl ?? []), wakeAt: s?.wake ?? 0 };
+  }
+
+  onMapState(d) {
+    const prev = this.mapState;
+    this.mapState = d;
+    this.mapStateAt = performance.now();
+    this.world.gadgets?.setState(d);
+    if (d.ew && !prev?.ew && this.state === "playing") this.hud.flagNotice("⚡ EMP GELİYOR! IŞIKLAR SÖNECEK", "bad");
+    if (prev?.emp > 0 && !d.emp) this.hud.flagNotice("ELEKTRİKLER GERİ GELDİ", "good");
+  }
+
+  /** Düzenek olayı: ses, yazı, duyuru */
+  onGadgetFx(d) {
+    const map = this.world.map;
+    const g = map.gadgets;
+    if (!g) return;
+    const near = (p, r) => {
+      _tmp.set(p[0], p[1], p[2]);
+      const dist = _tmp.distanceTo(this.camera.position);
+      return Math.max(0, 1 - dist / r);
+    };
+    switch (d.k) {
+      case "glass": {
+        const gl = g.glass.find((x) => x.id === d.id);
+        this.world.gadgets?.breakGlass(d.id);
+        if (gl) {
+          const c = [(gl.min[0] + gl.max[0]) / 2, gl.max[1], (gl.min[2] + gl.max[2]) / 2];
+          this.sfx.shatter(near(c, 60));
+          _tmp.set(c[0], c[1] + 1, c[2]);
+          this.effects.word(_tmp, "ŞANGIR!", "#3fc4ac");
+        }
+        break;
+      }
+      case "vend": {
+        const v = g.vending.find((x) => x.id === d.id);
+        if (v) {
+          this.sfx.beep(true);
+          _tmp.set(v.out[0], 2.4, v.out[2]);
+          this.effects.word(_tmp, "TAK-TAK!", "#e3609e");
+        }
+        break;
+      }
+      case "hack": {
+        const me = d.by === this.myId;
+        const friend = me || (!isSolo(this.mode) && d.team === this.team);
+        this.sfx.beep(friend);
+        this.hud.flagNotice(me ? "TARET ARTIK SENİN! (25 SN)" : `${d.n} TARETİ HACKLEDİ!`, friend ? "good" : "bad");
+        break;
+      }
+      case "emp":
+        this.sfx.emp();
+        this.hud.flagNotice("⚡ EMP! ELEKTRİKLER KESİLDİ · MİNİ HARİTA YOK", "bad");
+        this.hud.pop("ZZZT!");
+        break;
+      case "mech":
+        this.sfx.stomp(1);
+        this.hud.flagNotice("DEV MECH UYANDI! AYAKLARINDAN UZAK DUR!", "bad");
+        this.shake = Math.max(this.shake, 0.3);
+        break;
+      case "stomp": {
+        const k = near(d.p, 45);
+        this.sfx.stomp(k);
+        if (k > 0.5) this.shake = Math.max(this.shake, 0.25 * k);
+        if (k > 0.3) {
+          _tmp.set(d.p[0], 1.5, d.p[2]);
+          this.effects.word(_tmp, "GÜM!", "#2f2a42");
+        }
+        break;
+      }
+      case "portal": {
+        const pt = g.portals.find((x) => x.id === d.id);
+        if (pt) this.sfx.zap(near(pt.c, 25));
+        break;
+      }
+      case "alarm":
+        this.sfx.siren(1);
+        this.hud.flagNotice("⚠ ÜRETİM HATASI! FABRİKADAN ROBOTLAR ÇIKIYOR", "bad");
+        this.hud.pop("ALARM!");
+        break;
+      case "robot_die": {
+        const pos = this.world.gadgets?.removeRobot(d.id);
+        _tmp.set(d.p[0], 1, d.p[2]);
+        if (pos || !d.off) {
+          this.effects.poof(_tmp);
+          _tmp.y += 1;
+          this.effects.word(_tmp, d.off ? "BZZT..." : "KRZZT!", "#9a958c");
+        }
+        if (!d.off) this.sfx.explosion(near(d.p, 30) * 0.5);
+        if (d.by === this.myId) this.hud.flagNotice("ROBOT HURDAYA ÇIKTI · + MERMİ KUTUSU", "good");
+        break;
+      }
+      case "turret_down": {
+        const c = g.turret.c;
+        _tmp.set(c[0], c[1], c[2]);
+        this.effects.explosion(_tmp);
+        this.sfx.explosion(near(c, 40));
+        this.hud.flagNotice(d.by === this.myId ? "TARETİ PATLATTIN!" : `${d.n} TARETİ PATLATTI`, d.by === this.myId ? "good" : "");
+        break;
+      }
+      default:
+    }
+  }
+
+  /** Düzenekleri güncel zamana getir; yerel oyuncuyu platform / bantla taşı, portaldan geçir, hack */
+  updateGadgets(dt, controls) {
+    const gx = this.world.gadgets;
+    const map = this.world.map;
+    if (!gx || !map.gadgets) {
+      this.nearTerminal = false;
+      return;
+    }
+    const g = map.gadgets;
+    const t = this.serverNow;
+    const now = performance.now();
+    const st = this.mapState;
+    if (this.alive && this.state !== "ended" && this.gadgetT !== null) {
+      const pos = this.local.position.toArray();
+      const c = carryOf(map, pos, this.gadgetT, t);
+      if (c) this.local.shift3(c[0], c[1], c[2]);
+      // Platform tepeden üstüne indiyse (asansör boşluğunda kalan, yuvaya düşen) platformun üstüne çık
+      for (const m of g.movers) {
+        const [mx, my, mz] = moverPos(m, t);
+        const d = m.deck;
+        const top = my + d.y;
+        const u = pos[0] - mx;
+        const v = pos[2] - mz;
+        if (u > d.x0 - 0.25 && u < d.x1 + 0.25 && v > d.z0 - 0.25 && v < d.z1 + 0.25 && pos[1] < top - 0.05 && pos[1] > top - 2.0) {
+          this.local.shift3(0, top + 0.02 - pos[1], 0);
+          this.local.velocity.y = Math.max(0, this.local.velocity.y);
+        }
+      }
+      // Portal: girince çatıya ışınlan
+      if (now > this.portalReady) {
+        const pt = portalAt(map, this.local.position.toArray());
+        if (pt) {
+          this.effects.poof(this.local.position);
+          this.local.teleport(pt.to, pt.yaw);
+          this.portalReady = now + PORTAL.COOLDOWN;
+          this.sfx.warp();
+          this.hud.flagNotice(`IŞINLANDIN → ${pt.label}`, "good");
+        }
+      }
+    }
+    this.gadgetT = t;
+    gx.update(t, dt, (id) => (id === this.myId ? this.local.position : this.remotes.get(id)?.root.position));
+    for (const ev of gx.events.splice(0)) {
+      if (ev.k === "slam") {
+        _tmp.set(ev.p[0], ev.p[1], ev.p[2]);
+        const dist = _tmp.distanceTo(this.camera.position);
+        if (dist < 30) this.sfx.clank(Math.max(0, 1 - dist / 30) * 0.8);
+        if (dist < 7) {
+          _tmp.y += 1.2;
+          this.effects.word(_tmp, "KLANK!", "#e0a52a");
+        }
+      }
+    }
+    // EMP: ışıklar söner, mini harita kapanır
+    const emp = st?.emp > 0 && this.state !== "ended";
+    this.dark += ((emp ? 1 : 0) - this.dark) * Math.min(1, dt * (emp ? 4 : 1.5));
+    // Gece çökmesi: maç ilerledikçe kararır, mech uyanınca tam gece
+    const night = g.night && st ? nightLevel(st.ns, st.wake, t) : 0;
+    gx.night = night;
+    const nightDark = night >= 1 ? NIGHT.FULL : night * NIGHT.MAX;
+    const dark = Math.max(this.dark, nightDark);
+    this.view.setDark(dark < 0.002 ? 0 : dark);
+    // Alarm sireni (fabrikaya yakınken daha yüksek)
+    if (st?.al > 0 && !emp && now - (this.sirenAt ?? 0) > 1100) {
+      this.sirenAt = now;
+      const dist = this.camera.position.length();
+      this.sfx.siren(Math.max(0.15, 1 - dist / 45) * 0.7);
+    }
+    document.getElementById("minimap").style.visibility = emp ? "hidden" : "";
+
+    // Hack terminali: yanında E basılı tut
+    const term = g.terminal;
+    const p = this.local.position;
+    this.nearTerminal = !!term && this.alive && Math.hypot(p.x - term.c[0], p.z - term.c[2]) < TURRET.HACK_R && Math.abs(p.y - term.c[1]) < 1.5;
+    if (this.nearTerminal && !this.termHint && !this.hackStart) {
+      this.termHint = true;
+      this.hud.flagNotice("E BASILI TUT → TARETİ HACKLE", "good");
+    }
+    if (!this.nearTerminal) this.termHint = false;
+    const holding = this.nearTerminal && controls && this.input.down("KeyE") && !emp;
+    if (holding && !this.hackStart) {
+      this.hackStart = now;
+      this.net.emit(MSG.INTERACT, { on: true });
+    } else if (!holding && this.hackStart) {
+      this.hackStart = 0;
+      this.net.emit(MSG.INTERACT, { on: false });
+    }
+    if (this.hackStart && now - this.hackNote > 250) {
+      this.hackNote = now;
+      const pct = Math.min(100, Math.round(((now - this.hackStart) / TURRET.HACK_TIME) * 100));
+      if (pct < 100) this.hud.flagNotice(`HACKLENİYOR… %${pct}`, "good");
+    }
+    this.physics.step(); // çarpışma sorguları platformların yeni yerini görsün
   }
 
   /** Treni güncel yerine getir; yerel oyuncu trendeyse onu da taşı */
@@ -743,7 +967,7 @@ export class Game {
       d.id === this.myId
         ? this.local.position
         : this.remotes.get(d.id)?.root.position;
-    this.effects.spray(d.id, d.c, d.p, d.n, from);
+    this.effects.spray(d.id, d.c, d.p, d.n, from, !!this.world.map.gadgets?.neon);
     if (d.id !== this.myId) {
       _tmp.set(d.p[0], d.p[1], d.p[2]);
       if (_tmp.distanceTo(this.camera.position) < 12) this.sfx.spray();
@@ -827,7 +1051,10 @@ export class Game {
     this.nemeses = new Set(); // ezeli düşmanlarım (id)
     this.clearDecoys();
     this.trainT = null;
+    this.gadgetT = null;
     this.world.load(info.map);
+    this.world.gadgets?.setState({ emp: 0, wake: 0, tur: null, gl: [], holo: null });
+    this.world.gadgets?.clearRobots();
     this.solids = solidsOf(this.world.id);
     this.local.traction = this.world.map.traction ?? 1;
     this.local.gravity = this.world.map.gravity ?? 1;
@@ -879,6 +1106,10 @@ export class Game {
     this.weapon.visible = false;
     this.weapon.scope = 0;
     this.hud.hide();
+    this.view.setDark(0);
+    this.dark = 0;
+    this.world.gadgets?.clearRobots();
+    document.getElementById("minimap").style.visibility = "";
     this.local.teleport([0, 50, 0]);
     this.applySettings();
   }
@@ -1146,7 +1377,7 @@ export class Game {
 
     if (input.pressed("KeyF")) this.throwHook(now);
     if (input.pressed("KeyT")) this.spray(now);
-    if (input.pressed("KeyE") || input.middleClicked) this.mark(now);
+    if ((input.pressed("KeyE") && !this.nearTerminal) || input.middleClicked) this.mark(now);
 
     const w = wp.def;
     if (input.pressed("KeyR")) this.reload(now);
@@ -1213,6 +1444,7 @@ export class Game {
     if (frozen) this.local.velocity.x = this.local.velocity.z = 0;
 
     this.updateTrain();
+    this.updateGadgets(dt, controls);
 
     const look = input.locked
       ? input.consumeMouse()
@@ -1261,8 +1493,14 @@ export class Game {
 
     const renderT = Date.now() - (this.offset ?? 0) - INTERP_DELAY;
     const train = this.world.map.train;
+    const gmap = this.world.map.gadgets ? this.world.map : null;
     const carry =
-      train && ((p, at) => trainCarry(train, [p.x, p.y, p.z], at, this.serverNow));
+      (train || gmap) &&
+      ((p, at) => {
+        const dx = train ? trainCarry(train, [p.x, p.y, p.z], at, this.serverNow) : 0;
+        const c = gmap ? carryOf(gmap, [p.x, p.y, p.z], at, this.serverNow) : null;
+        return c ? [c[0] + dx, c[1], c[2]] : dx;
+      });
     for (const r of this.remotes.values()) r.update(renderT, dt, carry);
     for (const r of this.decoys.values()) r.update(renderT, dt);
     this.updateBodies();

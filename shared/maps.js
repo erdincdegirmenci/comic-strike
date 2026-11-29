@@ -5,6 +5,7 @@ import { CITY_ARENA } from "./map.js";
 import { addTunnel, carve, tunnelExits } from "./tunnel.js";
 import { sniperDuel, aimArena, spaceStation } from "./funmaps.js";
 import { toyRoom } from "./toyroom.js";
+import { neoFactory } from "./neoist.js";
 
 /** Kutu ekleme yardımcıları ve hazır yapılar (kulübe, merdiven, duvar). */
 function builder(defaults = {}) {
@@ -1280,6 +1281,7 @@ export const MAPS = {
   aim: aimArena(builder),
   station: spaceStation(builder),
   giant: toyRoom(builder), // sadece Herkes Tek (shared/toyroom.js)
+  neoist: neoFactory(builder), // bilim kurgu: robot fabrikası + neon şehir (shared/neoist.js, düzenekler shared/gadgets.js)
 };
 export const MAP_IDS = Object.keys(MAPS);
 export const DEFAULT_MAP = "city";

@@ -57,7 +57,7 @@ export function botName(i) {
 }
 
 /** Ayak noktası (x,y,z) ile gövde kutuları çakışıyor mu (basamak yüksekliğinin üstü) */
-function hitsBody(solids, x, y, z) {
+export function hitsBody(solids, x, y, z) {
   const y0 = y + STEP;
   const y1 = y + BODY;
   for (const b of solids) {
@@ -115,7 +115,7 @@ function hitsBodyR(solids, x, y, z, r) {
   return false;
 }
 
-function gridFor(mapId, map, solids) {
+export function gridFor(mapId, map, solids) {
   if (grids.has(mapId)) return grids.get(mapId);
   const B = map.bounds;
   const nx = Math.ceil((B.x * 2) / CELL);
@@ -162,7 +162,7 @@ function nearestOk(g, i, j) {
 }
 
 /** İki nokta arasındaki düz çizgi tamamen yürünebilir hücrelerden mi geçiyor */
-function lineOk(g, ax, az, bx, bz) {
+export function lineOk(g, ax, az, bx, bz) {
   const len = Math.hypot(bx - ax, bz - az);
   if (len < 0.01) return true;
   const n = Math.ceil(len / 0.3);
@@ -181,7 +181,7 @@ function lineOk(g, ax, az, bx, bz) {
 }
 
 /** A*: hücre merkezlerinden oluşan yol ([x,z] listesi) ya da null */
-function findPath(g, from, to) {
+export function findPath(g, from, to) {
   const s = nearestOk(g, ...cellOf(g, from[0], from[2]));
   const t = nearestOk(g, ...cellOf(g, to[0], to[2]));
   if (!s || !t) return null;
@@ -497,6 +497,7 @@ export class BotBrain {
     const nz = p.pos[2] + dz * dist;
     const step = (x, z) => {
       if (hitsBody(s, x, p.pos[1], z)) return false;
+      if (this.room.gx?.blocked([x, p.pos[1], z])) return false; // açık lazer kapıya girmez
       if (this.bumpsPlayer(x, z)) return false; // oyuncuların içinden geçilmez
       // Uçurumdan / havuz kenarından kendiliğinden düşme
       // (yüksekteyken serbest: çatıdan / raftan aşağı atlayabilsin)

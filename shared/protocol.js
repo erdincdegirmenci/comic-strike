@@ -31,6 +31,7 @@ export const MSG = {
   UNHOOK: 'unhook', // kanca bırakıldı
   RESTART_REQUEST: 'restart_request', // host maçı baştan başlatmak için oylama açar
   VOTE: 'vote', // {yes: bool} oylamaya cevap
+  INTERACT: 'interact', // {on: bool} E basılı / bırakıldı (hack terminali)
 
   // sunucu → istemci
   ROOM_STATE: 'room_state',
@@ -63,4 +64,7 @@ export const MSG = {
   DECOY_END: 'decoy_end', // {id, by}: kopya vuruldu (by) ya da süresi doldu (by=null)
   GUN: 'gun', // {loadout, ammo, reserve, nades, level}: Silah Yarışı'nda yeni silah
   SPING: 'sping', // sunucunun ping ölçümü (ack ile)
+  MAP_STATE: 'map_state', // {emp, ew, wake, tur:{hp,down,team,by,left,aim}, gl:[kırık cam], holo}: harita düzenekleri
+  ROBOTS: 'robots', // {r: [[id, x, z, yaw, hp], ...]} alarm robotları (10 Hz)
+  GADGET_FX: 'gadget_fx', // {k:'glass'|'vend'|'hack'|'emp'|'mech'|'stomp'|'portal'|'turret_down', ...}: düzenek olayı
 };

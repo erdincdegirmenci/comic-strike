@@ -38,6 +38,7 @@ const THEMES = {
   frost: { top: '#6c9fc9', kind: 'mountains', colors: ['#9fb4c9', '#b8cbdc', '#8aa0b8'] },
   scrap: { top: '#c08a64', kind: 'cranes', colors: ['#8f7a6a', '#a6805c', '#77716b'] },
   station: { top: '#14163a', kind: 'stars', colors: ['#f4f1de', '#ffd23f', '#a8dadc'] },
+  neoist: { top: '#231d52', kind: 'buildings', colors: ['#4c4566', '#5d567a', '#3f3a5a', '#6d6488'], windows: ['#e3609e', '#3fc4ac', '#f2c14e', '#e8ddb8'] },
   other: { top: '#5f93c4', kind: 'mountains', colors: ['#93a68a', '#a9b79b', '#7f9482'] },
 };
 
@@ -91,7 +92,8 @@ function horizon(map, theme) {
         put(new THREE.BoxGeometry(w, h, 5), color, x, h / 2, z, ry);
         // Pencere şeritleri (merkeze bakan yüzde)
         const k = (r - 2.6) / r;
-        for (let y = 3; y < h - 2; y += 3.2) put(new THREE.BoxGeometry(w * 0.75, 1, 0.1), '#e8ddb8', x * k, y, z * k, ry);
+        const win = theme.windows ? theme.windows[i % theme.windows.length] : '#e8ddb8';
+        for (let y = 3; y < h - 2; y += 3.2) put(new THREE.BoxGeometry(w * 0.75, 1, 0.1), win, x * k, y, z * k, ry);
       }
     }
   }

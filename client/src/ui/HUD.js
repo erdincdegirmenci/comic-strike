@@ -1,7 +1,11 @@
 import { TEAM_INFO, WEAPONS, SLOT_OF_CAT, FLAG_STATE, TEAMS, MODES, isSolo } from '@comic-strike/shared/constants.js';
 
 // Silah resmi yoksa (düşme vb.) gösterilecek metin
-const KF_TEXT = { fall: '⤓ DÜŞTÜ', water: '≈ BOĞULDU' };
+const KF_TEXT = {
+  fall: '⤓ DÜŞTÜ', water: '≈ BOĞULDU',
+  // NEO-İST Fabrika düzenekleri
+  laser: '⚡ LAZER', arm: '✊ ROBOT KOL', mech: '👣 DEV MECH', turret: '◎ TARET', robot: '⚙ ROBOT',
+};
 const CHAT_LIFE = 10000; // sohbet satırı bu kadar ms sonra solar
 
 const $ = (id) => document.getElementById(id);

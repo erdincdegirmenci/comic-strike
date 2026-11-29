@@ -135,6 +135,7 @@ export class RoomManager {
     forward(MSG.RESTART_REQUEST, 'onRestartRequest');
     forward(MSG.VOTE, 'onVote');
     forward(MSG.CHAT, 'onChat');
+    forward(MSG.INTERACT, 'onInteract');
 
     socket.on('disconnect', () => {
       this.leave(socket);

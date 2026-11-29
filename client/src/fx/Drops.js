@@ -13,9 +13,24 @@ export class Drops {
     this.t = 0;
   }
 
-  add(id, p) {
+  add(id, p, kind) {
     if (this.items.has(id)) return;
     const g = new THREE.Group();
+    if (kind === 'hp') {
+      // Can kutusu (otomattan): beyaz kutu, kırmızı artı
+      g.add(part(BOX, '#f2ede0', 0.025));
+      const h = part(new THREE.BoxGeometry(0.3, 0.08, 0.1), '#c4493d', 0.01);
+      h.position.y = 0.16;
+      const v = part(new THREE.BoxGeometry(0.1, 0.08, 0.3), '#c4493d', 0.01);
+      v.position.y = 0.16;
+      g.add(h, v);
+      g.position.set(p[0], p[1] + 0.35, p[2]);
+      g.userData.baseY = p[1] + 0.35;
+      g.userData.phase = Math.random() * 6;
+      this.scene.add(g);
+      this.items.set(id, g);
+      return;
+    }
     g.add(part(BOX, '#5c6b3a', 0.025));
     const band = part(BAND, '#ffd23f', 0.015);
     g.add(band);

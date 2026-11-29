@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon, addOutline, sketchToon, sketchOutline, sketchSegments } from '../fx/Toon.js';
 import { createTrain } from './Train.js';
+import { createGadgets } from './Gadgets.js';
 import { addScenery } from './Scenery.js';
 
 /**
@@ -101,6 +102,12 @@ export function buildMap(map, scene, physics) {
     const train = createTrain(map.train, physics);
     group.add(train.group);
     group.userData.train = train;
+  }
+  if (map.gadgets) {
+    // Asansör, uçan araba, robot kollar, lazer, portal, cam köprü, mech, taret... (bkz. Gadgets.js)
+    const gadgets = createGadgets(map, physics);
+    group.add(gadgets.group);
+    group.userData.gadgets = gadgets;
   }
   scene.add(group);
   return group;

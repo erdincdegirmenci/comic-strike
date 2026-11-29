@@ -317,16 +317,21 @@ export class RemotePlayer {
 
     this.root.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
     // Tren güncel yerinde çizilir, oyuncular ise biraz geriden: trendekini trenle aynı hizaya getir
-    const ride = carry ? carry(this.root.position, renderT) : 0;
-    this.root.position.x += ride;
+    // carry sayı (trende X kayması) ya da [dx, dy, dz] (asansör, uçan araba, bant) döner
+    const c = carry ? carry(this.root.position, renderT) : 0;
+    const rv = typeof c === 'number' ? [c, 0, 0] : c;
+    this.root.position.x += rv[0];
+    this.root.position.y += rv[1];
+    this.root.position.z += rv[2];
     this.root.rotation.y = lerpAngle(a.yaw, b.yaw, k);
     this.pitch = a.pitch + (b.pitch - a.pitch) * k;
 
     // Animasyon
     // Yürüme animasyonu trenin hareketini saymaz
-    const moved = Math.hypot(this.root.position.x - ride - this.prev.x, this.root.position.z - this.prev.z);
+    const moved = Math.hypot(this.root.position.x - rv[0] - this.prev.x, this.root.position.z - rv[2] - this.prev.z);
     this.prev.copy(this.root.position);
-    this.prev.x -= ride;
+    this.prev.x -= rv[0];
+    this.prev.z -= rv[2];
     const speedNow = dt > 0 ? moved / dt : 0;
     this.speed += (speedNow - this.speed) * Math.min(1, dt * 10);
     const airborne = (b.flags & 4) !== 0;

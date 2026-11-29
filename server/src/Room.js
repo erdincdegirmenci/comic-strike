@@ -8,6 +8,8 @@ import { trainSolids, trainCarry, onTrain } from '@comic-strike/shared/train.js'
 import { Player } from './Player.js';
 import { castShot } from './HitScan.js';
 import { BotSocket, BotBrain, botName } from './Bot.js';
+import { GadgetSystem } from './Gadgets.js';
+import { onMover, carryOf, VEND } from '@comic-strike/shared/gadgets.js';
 
 const MIN_PLAYERS = Number(process.env.MIN_PLAYERS) || MIN_PLAYERS_TO_START;
 
@@ -70,6 +72,7 @@ export class Room {
     this.password = ''; // boşsa herkes girer
     this.ff = false; // takım ateşi: takım arkadaşları birbirini vurabilir
     this.vote = null; // maçı baştan başlatma oylaması: { by, until, yes:Set, no:Set }
+    this.gx = null; // harita düzenekleri (map.gadgets olan haritalarda, bkz. Gadgets.js)
     this.timer = setInterval(() => this.tick(), 1000 / SERVER_TICK_RATE);
   }
 
@@ -101,7 +104,19 @@ export class Room {
 
   /** t anındaki bütün katı kutular: harita + (varsa) hareketli tren */
   solidsAt(t = Date.now()) {
-    return this.map.train ? this.solids.concat(trainSolids(this.map.train, t)) : this.solids;
+    let s = this.map.train ? this.solids.concat(trainSolids(this.map.train, t)) : this.solids;
+    if (this.gx) s = s.concat(this.gx.solids(t));
+    return s;
+  }
+
+  /** Oyuncu hareketli bir platformun (asansör, uçan araba, drone) üstünde mi */
+  onPlatform(pos, t = Date.now()) {
+    return (this.map.gadgets?.movers ?? []).some((m) => onMover(m, pos, t));
+  }
+
+  onInteract(id, d) {
+    const p = this.players.get(id);
+    if (p && this.gx && this.state === 'playing') this.gx.onInteract(p, d);
   }
 
   /** Ölüm Yarışı: takım puanı = takımın öldürme sayısı */
@@ -209,8 +224,9 @@ export class Room {
     if (this.inMatch) {
       socket.emit(MSG.MATCH_START, this.matchInfo());
       for (const s of this.sprays.values()) socket.emit(MSG.SPRAYED, s);
-      for (const d of this.drops.values()) socket.emit(MSG.DROP, { id: d.id, p: d.p });
+      for (const d of this.drops.values()) socket.emit(MSG.DROP, { id: d.id, p: d.p, k: d.k });
       this.sendActiveHazards(socket);
+      this.gx?.send(socket);
       this.spawn(p);
     }
   }
@@ -480,11 +496,13 @@ export class Room {
     this.drops.clear();
     this.sprays.clear();
     this.resetFlags();
+    this.gx = this.map.gadgets ? new GadgetSystem(this) : null;
     for (const p of this.players.values()) p.resetStats();
     console.log(`[room ${this.code}] maç başladı (${this.size} oyuncu)`);
     this.emit(MSG.MATCH_START, this.matchInfo());
     const index = { red: 0, blue: 0, ffa: 0 };
     for (const p of this.players.values()) this.spawn(p, index[p.team]++);
+    this.gx?.start();
     this.broadcastRoom();
   }
 
@@ -565,18 +583,23 @@ export class Room {
     // Trendeki oyuncu trenin hızı kadar fazladan yol alır
     const train = this.map.train;
     const riding = !!train && (onTrain(train, p.pos, now - p.rtt) || onTrain(train, d.p, now));
-    const maxHoriz = (hooked ? HOOK.SPEED : PLAYER.RUN_SPEED) * 1.35 * dt + 0.35 + (riding ? train.speed * 1.5 * dt + 0.4 : 0);
+    // Asansör / uçan araba / drone / yürüyen bant da fazladan yol aldırır
+    const ride = this.gx ? this.gx.rideAllowance(p, d.p, now) : 0;
+    const rideExtra = ride ? ride * 1.6 * dt + 0.5 : 0;
+    const maxHoriz = (hooked ? HOOK.SPEED : PLAYER.RUN_SPEED) * 1.35 * dt + 0.35 + (riding ? train.speed * 1.5 * dt + 0.4 : 0) + rideExtra;
     // Zıplama pedine basan oyuncu bir süre normalden hızlı yükselebilir
     if (this.onPad(p.pos) || this.onPad(d.p)) p.padUntil = now + 2500;
     const vUp = hooked ? HOOK.SPEED : now < (p.padUntil ?? 0) ? PAD.MAX_VY : PLAYER.JUMP_VELOCITY;
-    const maxUp = vUp * 1.3 * dt + 0.5;
+    const maxUp = vUp * 1.3 * dt + 0.5 + rideExtra;
     const B = this.map.bounds;
     const outside = Math.abs(x) > B.x + 0.5 || Math.abs(z) > B.z + 0.5 || y < B.minY || y > B.maxY;
 
     p.lastInput = now;
     // Donmuş oyuncu yürüyemez (sadece düşebilir). Haber ona ulaşana kadar gecikme payı tanınır.
     const stuck = now < p.frozenUntil && now > p.frozenAt + p.rtt + 200 && ((!riding && horiz > 0.3) || up > 0.3);
-    if (horiz > maxHoriz || up > maxUp || outside || stuck) {
+    // Portaldan geçen oyuncu çıkış noktasına sıçrar
+    const portal = this.gx && !outside && this.gx.portalJump(p, d.p);
+    if (!portal && (horiz > maxHoriz || up > maxUp || outside || stuck)) {
       // Şüpheli hareket: sunucudaki son geçerli konuma geri çek
       p.socket.emit(MSG.CORRECTION, { p: p.pos, l: p.life });
       return;
@@ -673,6 +696,9 @@ export class Room {
         let pos = past.pos;
         // Trendeki hedef ekranda trenle birlikte çizilir
         if (train) pos = [pos[0] + trainCarry(train, pos, rewind, viewT), pos[1], pos[2]];
+        // Asansör / araba / bant üstündeki hedef de ekranda platformla birlikte çizilir
+        const gc = this.gx ? carryOf(this.map, pos, rewind, viewT) : null;
+        if (gc) pos = [pos[0] + gc[0], pos[1] + gc[1], pos[2] + gc[2]];
         targets.push({ player: o, pos, crouch: past.crouch });
       }
     }
@@ -684,6 +710,7 @@ export class Room {
     const end = hit.point.map(r2);
 
     p.socket.to(this.code).emit(MSG.SHOT, { id: p.id, o: origin.map(r2), e: end, w: w.id });
+    if (this.gx?.onShot(p, w, origin, dir, hit, now)) return; // taret / otomat
     if (!hit.player) return;
     const base = heavy ? w.HEAVY_DAMAGE : w.DAMAGE;
     const dmg = Math.round(base * (hit.head ? w.HEADSHOT_MULT : hit.leg ? DAMAGE_ZONE.LEG : 1));
@@ -1002,6 +1029,7 @@ export class Room {
     const attacker = g.by;
     if (!this.players.has(attacker.id)) return; // atan oyuncu odadan çıktı
     const center = [at[0], at[1] + 0.2, at[2]];
+    this.gx?.onExplosion(center, w.RADIUS, attacker, w.DAMAGE, now); // cam köprü kırılır, taret hasar alır
     for (const d of [...this.decoys.values()]) {
       if (d === g.direct || Math.hypot(d.pos[0] - at[0], d.pos[1] + 0.9 - center[1], d.pos[2] - at[2]) < w.RADIUS) {
         if (d.owner !== attacker && this.canHurt(attacker, d)) this.removeDecoy(d, attacker);
@@ -1235,6 +1263,7 @@ export class Room {
   dropAmmo(victim, now) {
     if (this.gun) return;
     if (this.map.train && onTrain(this.map.train, victim.pos, now)) return; // trende kutu havada kalırdı
+    if (this.onPlatform(victim.pos, now)) return; // asansör / araba / drone üstünde de
     if (victim.pos[1] < this.map.bounds.minY + 1) return;
     const d = { id: this.nextDropId++, p: [r2(victim.pos[0]), r2(victim.pos[1]), r2(victim.pos[2])], until: now + DROP.LIFETIME };
     this.drops.set(d.id, d);
@@ -1251,6 +1280,15 @@ export class Room {
       }
       for (const p of this.players.values()) {
         if (!p.alive || Math.hypot(p.pos[0] - d.p[0], p.pos[2] - d.p[2]) > DROP.RADIUS || Math.abs(p.pos[1] - d.p[1]) > 1.8) continue;
+        if (d.k === 'hp') {
+          // Otomattan düşen can kutusu: canı eksik olan alır
+          if (p.hp >= PLAYER.MAX_HP) continue;
+          p.hp = Math.min(PLAYER.MAX_HP, p.hp + VEND.HEAL);
+          this.drops.delete(d.id);
+          this.emit(MSG.PICKUP, { id: d.id, by: p.id });
+          p.socket.emit(MSG.PICKUP, { id: d.id, by: p.id, hp: p.hp });
+          break;
+        }
         const guns = [p.loadout.primary, p.loadout.pistol];
         if (!guns.some((g) => p.reserve[g] < WEAPONS[g].RESERVE)) continue; // mermisi zaten tam
         for (const g of guns) p.reserve[g] = Math.min(WEAPONS[g].RESERVE, (p.reserve[g] ?? 0) + WEAPONS[g].MAG_SIZE * DROP.MAGS);
@@ -1421,6 +1459,8 @@ export class Room {
     }
     for (const d of [...this.decoys.values()]) if (now >= d.until) this.removeDecoy(d);
     if (this.state === 'playing') this.updateDrops(now);
+    if (this.gx) this.gx.tick(now, prevTick);
+    if (this.state === 'ended') return; // düzenek maçı bitirmiş olabilir
     if (this.state === 'playing' && this.map.water) this.updateWater(now);
 
     this.updateGrenades(now);

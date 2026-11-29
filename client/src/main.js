@@ -43,6 +43,10 @@ async function boot() {
     get train() {
       return this.group?.userData.train;
     },
+    /** Harita düzenekleri (yoksa undefined) */
+    get gadgets() {
+      return this.group?.userData.gadgets;
+    },
   };
   world.load(DEFAULT_MAP);
 

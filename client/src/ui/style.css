@@ -548,6 +548,7 @@ body.pointer-locked .fs-btn { display: none; }
 
 .map-card.map-giant { background: linear-gradient(180deg, #efe6d2 45%, #b5524a 45%, #b5524a 50%, #d1b25a 50%, #d1b25a 55%, #5f7fa0 55%, #5f7fa0 60%, #b99a72 60%); }
 .map-card.map-station { background: linear-gradient(180deg, #46557e 45%, #58c4d6 45%, #58c4d6 53%, #b8c0cc 53%); }
+.map-card.map-neoist { background: linear-gradient(180deg, #3c3489 42%, #e3609e 42%, #e3609e 47%, #3fc4ac 47%, #3fc4ac 52%, #6c6679 52%); }
 .map-card small { color: #4a4038; text-shadow: none; }
 
 #limits-pick { display: flex; align-items: stretch; gap: 10px; }

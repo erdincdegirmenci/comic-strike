@@ -177,6 +177,63 @@ export class Sfx {
     this.noiseBurst({ gain: 0.6 * volume, decay: 0.25, freq: 1500, q: 0.5 });
   }
 
+  // ---------------- Harita düzenekleri (NEO-İST Fabrika) ----------------
+
+  /** Robot kol yere çarptı */
+  clank(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'square', from: 180, to: 60, gain: 0.35 * volume, decay: 0.25 });
+    this.noiseBurst({ gain: 0.7 * volume, decay: 0.2, freq: 600, q: 0.6 });
+  }
+
+  /** Lazer / portal vızıltısı */
+  zap(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'sawtooth', from: 1400, to: 300, gain: 0.18 * volume, decay: 0.22 });
+  }
+
+  /** Portaldan geçiş */
+  warp() {
+    if (!this.ready) return;
+    this.tone({ type: 'sine', from: 200, to: 1600, gain: 0.3, decay: 0.35 });
+    this.tone({ type: 'triangle', from: 300, to: 2200, gain: 0.15, decay: 0.3, delay: 0.05 });
+  }
+
+  /** EMP: elektrik kesildi */
+  emp() {
+    if (!this.ready) return;
+    this.tone({ type: 'sawtooth', from: 900, to: 30, gain: 0.45, decay: 1.4 });
+    this.noiseBurst({ gain: 0.5, decay: 0.6, freq: 2500, q: 0.5 });
+  }
+
+  /** Dev mech adımı */
+  stomp(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'sine', from: 70, to: 25, gain: 1.0 * volume, decay: 0.5 });
+    this.noiseBurst({ gain: 0.6 * volume, decay: 0.35, freq: 250, q: 0.5, type: 'lowpass' });
+  }
+
+  /** Üretim hatası sireni (bir dalga) */
+  siren(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'square', from: 520, to: 880, gain: 0.12 * volume, decay: 0.45 });
+    this.tone({ type: 'square', from: 880, to: 520, gain: 0.12 * volume, decay: 0.45, delay: 0.5 });
+  }
+
+  /** Cam kırıldı */
+  shatter(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.noiseBurst({ gain: 0.8 * volume, decay: 0.6, freq: 6000, type: 'highpass' });
+    for (let i = 0; i < 4; i++) this.tone({ type: 'triangle', from: 2500 + Math.random() * 2500, gain: 0.08 * volume, decay: 0.08, delay: i * 0.05 });
+  }
+
+  /** Hack tamamlandı / otomat */
+  beep(good = true) {
+    if (!this.ready) return;
+    this.tone({ type: 'square', from: good ? 880 : 440, gain: 0.15, decay: 0.08 });
+    this.tone({ type: 'square', from: good ? 1320 : 330, gain: 0.15, decay: 0.12, delay: 0.09 });
+  }
+
   smokePop(volume = 1) {
     if (!this.ready || volume <= 0.01) return;
     this.noiseBurst({ gain: 0.6 * volume, decay: 1.4, freq: 900, q: 0.3 });

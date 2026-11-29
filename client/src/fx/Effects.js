@@ -495,7 +495,7 @@ export class Effects {
   }
 
   /** Karaktere özel duvar sticker'ı */
-  spray(id, charId, point, normal, from = null) {
+  spray(id, charId, point, normal, from = null, neon = false) {
     let m = this.sprays.get(id);
     if (!m) {
       m = new THREE.Mesh(this.sprayGeo, new THREE.MeshBasicMaterial({
@@ -519,6 +519,20 @@ export class Effects {
     _p.set(m.position.x + normal[0], m.position.y + normal[1], m.position.z + normal[2]);
     m.lookAt(_p);
     m.visible = true;
+    // Neon haritada sticker'ın arkasında parlayan neon çerçeve (ışıktan / EMP'den etkilenmez)
+    if (neon && !m.userData.rim) {
+      const cols = ['#e3609e', '#3fc4ac', '#f2c14e', '#8f7ae0'];
+      const k = [...String(id)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % cols.length;
+      const rim = new THREE.Mesh(this.sprayGeo, new THREE.MeshBasicMaterial({
+        color: cols[k], transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+      }));
+      rim.scale.set(1.18, 1.18, 1);
+      rim.position.z = -0.005;
+      rim.renderOrder = 1;
+      m.add(rim);
+      m.userData.rim = rim;
+    }
+    if (m.userData.rim) m.userData.rim.visible = neon;
   }
 
   tracer(from, to) {

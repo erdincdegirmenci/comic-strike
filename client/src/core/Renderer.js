@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sketch } from '../fx/Toon.js';
 
 const SKY = '#8ecae6';
+const EMP_SKY = new THREE.Color('#15122b'); // EMP: elektrik kesilince gökyüzü / sis
 const PARCHMENT = new THREE.Color('#ece2cb'); // gökyüzü / sis bu kâğıt rengine doğru soldurulur
 
 /** Kâğıt dokusu: lif çizgileri + tanecikler (bir kez çizilir, ekranda tekrarlanır) */
@@ -119,7 +120,8 @@ export class Renderer {
     this.camera.rotation.order = 'YXZ';
 
     // Yumuşak ışık: ortam ışığı güçlü, güneş zayıf → gölgeler açık ve sıcak (suluboya resim gibi)
-    this.scene.add(new THREE.HemisphereLight('#fbf1dc', '#a39782', 2.5));
+    this.hemi = new THREE.HemisphereLight('#fbf1dc', '#a39782', 2.5);
+    this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight('#fff1d8', 1.35);
     sun.position.set(30, 60, 18);
     sun.shadow.mapSize.set(2048, 2048);
@@ -140,6 +142,20 @@ export class Renderer {
   setSky(color) {
     this.scene.background.set(color).lerp(PARCHMENT, 0.6);
     this.scene.fog.color.copy(this.scene.background);
+    this.skyBase = this.scene.background.clone();
+    this.dark = 0;
+  }
+
+  /** EMP karartması: k = 0 (normal) .. 1 (elektrik kesik). Her kare yumuşakça hedefe yaklaştırılır. */
+  setDark(k) {
+    if (Math.abs(k - (this.dark ?? 0)) < 0.001) return;
+    this.dark = k;
+    this.hemi.intensity = 2.5 * (1 - k * 0.78);
+    this.sun.intensity = 1.35 * (1 - k * 0.9);
+    if (this.skyBase) {
+      this.scene.background.copy(this.skyBase).lerp(EMP_SKY, k * 0.85);
+      this.scene.fog.color.copy(this.scene.background);
+    }
   }
 
   get aspect() {
