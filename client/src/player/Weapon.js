@@ -90,6 +90,7 @@ export class Weapon {
     this.nades = {};
     this.reloading = false;
     this.reloadStart = 0;
+    this.hideForLaser = false; // bazuka: doldururken sağ tık → silah modeli gizli
     this.lastShot = 0;
     this.nextFire = 0;
     this.drawStart = 0;
@@ -884,8 +885,10 @@ export class Weapon {
     if (m.muzzle && now - this.lastShot > 45) m.muzzle.visible = false;
     if (now - this.lastShot > 45) this.flashLight.intensity = 0;
 
-    // Dürbün açıkken silah görünmez (ekranda dürbün maskesi var)
-    this.root.visible = this.scope === 0;
+    // Dürbün açıkken silah görünmez (ekranda dürbün maskesi var).
+    // Bazukada şarjör değiştirirken sağ tık basılıysa animasyon gizlenir, sadece lazer noktası kalır
+    // (doldurma arkada sürer; görüş kapanmasın diye).
+    this.root.visible = this.scope === 0 && !this.hideForLaser;
 
     // Yürüme sallantısı
     const amp =

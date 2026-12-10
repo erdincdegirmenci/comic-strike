@@ -387,7 +387,10 @@ export class HUD {
     const row = el('div', 'chat-row');
     if (m.team) row.append(el('span', 'chat-tag', '[TAKIM]'));
     if (m.dead) row.append(el('span', 'chat-dead', '*ÖLÜ*'));
-    row.append(el('span', `chat-name ${m.tm}`, `${m.n}:`), el('span', 'chat-text', m.t));
+    const name = el('span', `chat-name ${m.tm}`, `${m.n}:`);
+    const text = el('span', 'chat-text', m.t);
+    name.dataset.noI18n = text.dataset.noI18n = ''; // oyuncunun yazdığı çevrilmez
+    row.append(name, text);
     log.append(row);
     while (log.children.length > 8) log.firstChild.remove();
     setTimeout(() => row.classList.add('old'), CHAT_LIFE);
@@ -414,7 +417,7 @@ export class HUD {
         el('p', 'end-score', w ? `${data.mode === 'gun' ? `seviye ${w.level + 1}` : `${w.score ?? 0} puan`} · ${w.kills} öldürme` : ''),
       );
     } else {
-      const title = data.winner === 'draw' ? 'BERABERE!' : `${TEAM_INFO[data.winner].name} WINS!`;
+      const title = data.winner === 'draw' ? 'BERABERE!' : `${TEAM_INFO[data.winner].name} KAZANDI!`;
       const won = data.winner === myTeam;
       e.replaceChildren(
         el('h1', `end-title ${data.winner}`, title),

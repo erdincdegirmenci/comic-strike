@@ -1,5 +1,4 @@
-// Eğlence haritaları: tek fikre dayalı haritalar (keskin nişancı düellosu, AWP nişan arenası,
-// uzay istasyonu). Hepsi özgün tasarım; renkleri el çizimi / suluboya görünümüne uygun soluk tonlar.
+// Eğlence haritaları: tek fikre dayalı haritalar (keskin nişancı düellosu, uzay istasyonu). Hepsi özgün tasarım; renkleri el çizimi / suluboya görünümüne uygun soluk tonlar.
 // Kırmızı takım -Z, mavi takım +Z tarafında; haritalar Z=0'a göre aynalanır.
 // builder: maps.js'teki kutu yardımcıları (bkz. builder()).
 // Hatırlatma: karakter 0.4 m'ye kadar basamağı kendiliğinden çıkar, zıplama ~1.1 m, çömelince 1.15 m'lik boşluktan geçer.
@@ -16,23 +15,6 @@ function arena(box, BX, BZ, h, ground, wall) {
   box(0, -BZ - 0.25, BX * 2 + 1, 0.5, h, wall); // aynalanınca +Z duvarı da olur
   box(-BX - 0.25, 0, 0.5, BZ * 2 + 1, h, wall, { mirror: false });
   box(BX + 0.25, 0, 0.5, BZ * 2 + 1, h, wall, { mirror: false });
-}
-
-/** Duvara asılı nişan tahtası (görünüm): xz konumu, yüzün yönü 'z' (duvar Z'ye dik) veya 'x' */
-function target(box, x, z, y, axis = 'z', s = 2.2) {
-  const t = 0.04;
-  const rings = [
-    [s, '#efe6d2'],
-    [s * 0.72, '#b5483c'],
-    [s * 0.46, '#efe6d2'],
-    [s * 0.22, '#b5483c'],
-  ];
-  rings.forEach(([w, c], i) => {
-    const off = (i + 1) * 0.02;
-    const yy = y - w / 2;
-    if (axis === 'z') box(x, z + (z < 0 ? off : -off), w, t, w, c, { y: yy, solid: false, mirror: false });
-    else box(x + (x < 0 ? off : -off), z, t, w, w, c, { y: yy, solid: false, mirror: false });
-  });
 }
 
 // ======================================================================
@@ -148,117 +130,6 @@ export function sniperDuel(builder) {
     flags: flagsFrom(0, -53.5),
     bounds: { x: BX - 0.6, z: BZ - 0.6, minY: -5, maxY: 24 },
     sky: '#e7dcc1',
-  };
-}
-
-// ======================================================================
-// NİŞAN ARENASI — klasik "AWP haritası": SADECE AWP.
-// Her takım arkada yükseltilmiş bir balkonda doğar (önünde siper), balkondan iki merdivenle inilir.
-// Ortada kapılı ve iki pencereli bölme duvar (pencerelerden nişan alınır), iki yanda açık koridorlar,
-// köşelerde nişancı kuleleri; aradaki sandıklar zıplayıp bakmak (jump-peek) için.
-// ======================================================================
-export function aimArena(builder) {
-  const { boxes, pads, box, rect, wall, stairs, tower } = builder();
-  const C = {
-    ground: '#d3c8b2',
-    tile: '#c6baa1',
-    wall: '#b9a98b',
-    wall2: '#a89878',
-    cap: '#7b6a55',
-    plat: '#a99b80',
-    crate: '#9b7653',
-    band: '#5f4a36',
-    wood: '#8a6a4b',
-    sand: '#bfa77c',
-    stone: '#a19a8c',
-    pillar: '#9e3b2f',
-    red: '#a2483c',
-    blue: '#4d6b8a',
-  };
-  const BX = 18;
-  const BZ = 34;
-  const PH = 1.6; // balkon yüksekliği
-  arena(box, BX, BZ, 5, C.ground, C.wall);
-  box(0, -BZ - 0.25, BX * 2 + 1, 0.7, 0.25, C.cap, { y: 5 });
-  box(-BX - 0.25, 0, 0.7, BZ * 2 + 1, 0.25, C.cap, { y: 5, mirror: false });
-  box(BX + 0.25, 0, 0.7, BZ * 2 + 1, 0.25, C.cap, { y: 5, mirror: false });
-
-  // Zemin karoları (görünüm): dama deseni
-  for (let x = -16; x <= 16; x += 4) {
-    for (let z = -24; z <= -2; z += 4) box(x + ((z / 4) % 2 ? 2 : 0), z, 2, 2, 0.02, C.tile, { solid: false });
-  }
-
-  // Doğuş balkonu + ön siper (merdiven ağızlarında boşluk)
-  rect(-BX, BX, -BZ, -27, 0, PH, C.plat);
-  box(0, -27.1, BX * 2, 0.2, 0.05, C.red, { y: PH, solid: false, mirrorColor: C.blue });
-  for (const [a, b] of [[-BX, -7.4], [-4.6, 4.6], [7.4, BX]]) {
-    rect(a, b, -27.4, -27, PH, 0.95, C.sand);
-  }
-  for (const sx of [-1, 1]) stairs(sx * 6, -21, 'z', -1, 2.4, 6, PH, C.stone);
-  // Balkonda alçak sandıklar (çömelip saklanmak için)
-  for (const sx of [-1, 1]) {
-    box(sx * 10, -29.2, 1.1, 1.1, 1.0, C.crate, { y: PH });
-    box(sx * 15.5, -31, 1.6, 1.6, 1.4, C.crate, { y: PH });
-  }
-  box(0, -BZ + 0.15, 8, 0.2, 2.2, C.red, { y: PH + 1, mirrorColor: C.blue, solid: false });
-
-  // Köşe nişancı kuleleri (balkonun önünde, merdiven balkon tarafında)
-  for (const sx of [-1, 1]) tower(sx * 14.5, -17, 3, 3.4, C.wood, { rail: C.cap, stairColor: C.wood });
-
-  // Sandıklar
-  const crate = (x, z, s, h = s, o = {}) => {
-    box(x, z, s, s, h, C.crate, o);
-    box(x, z, s + 0.04, s + 0.04, 0.12, C.band, { ...o, y: (o.y ?? 0) + h * 0.5 - 0.06, solid: false });
-  };
-  for (const sx of [-1, 1]) {
-    crate(sx * 9, -13, 1.6);
-    box(sx * 3.5, -17, 3, 0.7, 1.0, C.stone); // çömelme siperi
-    box(sx * 15.5, -8, 2, 2, 2.4, C.crate); // uzun sandık
-    box(sx * 7, -6, 2.5, 0.8, 1.1, C.sand); // kum torbası
-  }
-  // Jump-peek yığını: önce küçük sandığa, sonra üstüne
-  crate(0, -11, 1.2, 0.9);
-  crate(0.3, -11.4, 1.0, 0.8, { y: 0.9 });
-
-  // Orta bölme duvar: ortada kapı, iki pencere; iki yanda açık koridorlar
-  wall(
-    'z',
-    0,
-    -14,
-    14,
-    3,
-    [
-      { a: -1.1, b: 1.1, y0: 0, y1: 2.4 },
-      { a: -8, b: -6, y0: 1.15, y1: 1.85 },
-      { a: 6, b: 8, y0: 1.15, y1: 1.85 },
-    ],
-    C.wall2,
-    { mirror: false },
-  );
-  box(0, 0, 28.6, 0.6, 0.2, C.cap, { y: 3, mirror: false });
-  box(-14, 0, 0.9, 0.9, 3.4, C.pillar, { mirror: false });
-  box(14, 0, 0.9, 0.9, 3.4, C.pillar, { mirror: false });
-  // Koridorlarda tek sandık (yarım siper)
-  crate(-16.3, 2.5, 1.2);
-  crate(16.3, -2.5, 1.2);
-
-  // Duvarlarda nişan tahtaları (görünüm)
-  for (const x of [-11, 11]) target(box, x, -BZ, 3.6, 'z', 1.8);
-  for (const x of [-11, 11]) target(box, x, BZ, 3.6, 'z', 1.8);
-  for (const z of [-12, 12]) target(box, -BX, z, 3.4, 'x');
-  for (const z of [-12, 12]) target(box, BX, z, 3.4, 'x');
-
-  const list = [[-12, -31.5], [-8, -32.5], [-4, -31], [0, -32.5], [4, -31], [8, -32.5], [12, -31.5], [0, -29.5]];
-  return {
-    id: 'aim',
-    name: 'NİŞAN ARENASI',
-    forceLoadout: { primary: 'awp' },
-    boxes,
-    pads,
-    spawns: spawnsFrom(list, PH + 0.1),
-    flags: flagsFrom(0, -33.2, PH + 0.1),
-    bounds: { x: BX - 0.6, z: BZ - 0.6, minY: -5, maxY: 20 },
-    sky: '#e9dfc8',
   };
 }
 

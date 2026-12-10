@@ -100,6 +100,44 @@ export function stepRocket(g, solids) {
   return false;
 }
 
+/**
+ * Güdümlü roket (Half-Life RPG): hız yönünü hedef noktaya doğru en fazla turnRate * STEP radyan çevirir,
+ * hız büyüklüğü aynı kalır. Döndüyse true. (Sunucu ve istemci aynı hesabı kullanır.)
+ */
+export function steerRocket(g, target, turnRate) {
+  const v = g.v;
+  const p = g.p;
+  const speed = Math.hypot(v[0], v[1], v[2]);
+  const to = [target[0] - p[0], target[1] - p[1], target[2] - p[2]];
+  const dist = Math.hypot(to[0], to[1], to[2]);
+  if (speed < 1e-6 || dist < 0.05) return false;
+  const a = [v[0] / speed, v[1] / speed, v[2] / speed];
+  const b = [to[0] / dist, to[1] / dist, to[2] / dist];
+  const cos = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+  const ang = Math.acos(cos);
+  if (ang < 1e-4) return false;
+  const maxTurn = turnRate * GRENADE.STEP;
+  let dir;
+  if (ang <= maxTurn) dir = b;
+  else {
+    const s = Math.sin(ang);
+    if (s < 1e-6) {
+      // Tam ters yön: yukarı doğru dönmeye başla
+      dir = [a[0], a[1] + maxTurn, a[2]];
+    } else {
+      // a'dan b'ye küresel ara değer (slerp): maxTurn kadar dön
+      const k = maxTurn / ang;
+      const ka = Math.sin((1 - k) * ang) / s;
+      const kb = Math.sin(k * ang) / s;
+      dir = [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
+    }
+    const n = Math.hypot(dir[0], dir[1], dir[2]);
+    dir = [dir[0] / n, dir[1] / n, dir[2] / n];
+  }
+  g.v = [dir[0] * speed, dir[1] * speed, dir[2] * speed];
+  return true;
+}
+
 /** Başlangıçtan itibaren ms kadar ilerletilmiş konum (yeni nesne döner). */
 export function simulateGrenade(o, v, ms, solids) {
   const g = { p: [...o], v: [...v] };

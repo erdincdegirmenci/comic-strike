@@ -544,7 +544,7 @@ body.pointer-locked .fs-btn { display: none; }
 
 /* ---------------- Yeni: haritalar, maç sonu sınırları, öldürme akışı, sohbet ---------------- */
 .map-card.map-sniper { background: linear-gradient(180deg, #e7dcc1 55%, #bfa77c 55%, #d8c8a4 70%); }
-.map-card.map-aim { background: linear-gradient(180deg, #e9dfc8 50%, #9e3b2f 50%, #9e3b2f 58%, #d3c8b2 58%); }
+.map-card.map-office { background: linear-gradient(180deg, #f2efe8 40%, #a5523b 40%, #a5523b 48%, #d9b27c 48%); }
 
 .map-card.map-giant { background: linear-gradient(180deg, #efe6d2 45%, #b5524a 45%, #b5524a 50%, #d1b25a 50%, #d1b25a 55%, #5f7fa0 55%, #5f7fa0 60%, #b99a72 60%); }
 .map-card.map-station { background: linear-gradient(180deg, #46557e 45%, #58c4d6 45%, #58c4d6 53%, #b8c0cc 53%); }

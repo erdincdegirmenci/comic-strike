@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SPRAY } from '@comic-strike/shared/constants.js';
 import { sprayTexture } from './Sprays.js';
+import { t } from '../i18n.js';
 
 // Çizgi roman efektleri: yıldız patlamaları, mürekkep lekeleri, duman bulutları ve "KAPOW!" yazıları.
 // Tüm dokular canvas ile çizilir, harici dosya yok.
@@ -216,6 +217,7 @@ function numberTexture(text, color) {
 }
 
 function wordTexture(text, color) {
+  text = t(text);
   const key = text + color;
   if (!wordCache.has(key)) {
     wordCache.set(

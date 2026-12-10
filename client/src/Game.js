@@ -22,7 +22,7 @@ import {
   isSolo,
 } from "@comic-strike/shared/constants.js";
 import { solidsOf } from "@comic-strike/shared/maps.js";
-import { stepGrenade, stepRocket } from "@comic-strike/shared/grenade.js";
+import { stepGrenade, stepRocket, steerRocket } from "@comic-strike/shared/grenade.js";
 import { trainCarry, trainSolids } from "@comic-strike/shared/train.js";
 import { carryOf, gadgetSolids, portalAt, moverPos, nightLevel, TURRET, PORTAL, NIGHT } from "@comic-strike/shared/gadgets.js";
 import { LocalPlayer } from "./player/LocalPlayer.js";
@@ -35,6 +35,7 @@ import { Flags } from "./fx/Flags.js";
 import { Drops } from "./fx/Drops.js";
 import { Marks } from "./fx/Marks.js";
 import { Ropes } from "./fx/Ropes.js";
+import { LaserDot } from "./fx/LaserDot.js";
 import { Minimap } from "./ui/Minimap.js";
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -90,6 +91,10 @@ export class Game {
     this.drops = new Drops(this.scene);
     this.marks = new Marks(this.scene);
     this.ropes = new Ropes(this.scene);
+    this.laserDot = new LaserDot(this.scene, this.weapon); // bazuka lazer noktası
+    this.laser = null; // açıkken lazer noktası [x,y,z]
+    this.laserPoint = new THREE.Vector3();
+    this.laserSent = 0;
     this.local.onHookEnd = () => {
       this.ropes.remove(this.myId);
       this.net.emit(MSG.UNHOOK);
@@ -107,6 +112,8 @@ export class Game {
 
   reset() {
     this.myId = null;
+    this.laser = null;
+    this.laserDot?.hide();
     this.team = "red";
     this.roster = new Map();
     this.alive = false;
@@ -184,6 +191,7 @@ export class Game {
       if (w === this.weapon.current) this.weapon.reloading = false;
     });
     on(MSG.GRENADE, this.onGrenade);
+    on(MSG.ROCKET, this.onRocket);
     on(MSG.BOOM, this.onBoom);
     on(MSG.SPRAYED, this.onSprayed);
     on(MSG.MATCH_END, this.onMatchEnd);
@@ -634,6 +642,7 @@ export class Game {
       born: performance.now() - (d.age ?? 0),
       steps: Math.floor((d.age ?? 0) / 1000 / (1 / 60)),
       rocket,
+      own: d.id === this.myId, // kendi roketim: lazerime göre yerelde de yönlendir
       t: d.t,
       lastVy: d.v[1],
     });
@@ -642,6 +651,14 @@ export class Game {
       if (rocket) this.sfx.rocket(Math.max(0, 1 - dist / 80));
       else if (dist < 20) this.sfx.throw();
     }
+  }
+
+  /** Güdümlü roketin sunucudaki güncel konumu / hızı */
+  onRocket(d) {
+    const g = this.grenades.get(d.g);
+    if (!g || !g.rocket) return;
+    g.sim.p = [...d.p];
+    g.sim.v = [...d.v];
   }
 
   onBoom(d) {
@@ -1224,6 +1241,11 @@ export class Game {
       .normalize();
 
     if (w.ROCKET) {
+      // Lazer açıksa noktayı atıştan hemen önce bildir: roket ilk adımdan itibaren ona dönsün
+      if (w.GUIDED && this.laser) {
+        this.net.emit(MSG.LASER, { p: this.laser });
+        this.laserSent = now;
+      }
       // Roketi sunucu oluşturur ve herkese (bize de) yollar
       this.net.emit(MSG.SHOOT, { d: [r3(_dir.x), r3(_dir.y), r3(_dir.z)] });
       return recoil();
@@ -1467,6 +1489,7 @@ export class Game {
 
     if (controls) this.handleWeaponInput(now);
     else this.weapon.aiming = false;
+    this.updateLaser(now, controls);
     this.updateTrajectory(controls);
     if (input.locked && this.state !== "ended" && this.mode !== "gun" && input.pressed("KeyB"))
       this.onBuyMenu?.();
@@ -1490,6 +1513,7 @@ export class Game {
 
     this.updateGrenades(now);
     this.updateCamera(dt);
+    if (this.laser) this.laserDot.show(this.laserPoint, now, this.camera);
 
     const renderT = Date.now() - (this.offset ?? 0) - INTERP_DELAY;
     const train = this.world.map.train;
@@ -1593,6 +1617,37 @@ export class Game {
     );
   }
 
+  /**
+   * Bazuka lazeri (Half-Life RPG): sağ tık basılıyken bakılan yerde kırmızı nokta çıkar ve nokta
+   * sunucuya bildirilir; uçuştaki roket bu noktaya döner. Bırakınca lazer kapanır, roket dümdüz gider.
+   */
+  updateLaser(now, controls) {
+    const w = this.weapon.def;
+    const on = controls && this.alive && !!w.GUIDED && this.input.rightDown;
+    // Atıştan sonraki doldurma animasyonu ekranın yarısını kapatıyor: sağ tık basılıyken
+    // animasyonu gizle, sadece kırmızı nokta görünsün (doldurma arkada devam eder)
+    this.weapon.hideForLaser = on && this.weapon.reloading;
+    if (!on) {
+      if (this.laser) {
+        this.laser = null;
+        this.laserDot.hide();
+        this.net.emit(MSG.LASER, { p: null });
+      }
+      return;
+    }
+    this.aim();
+    const range = w.LASER_RANGE;
+    const hit = this.physics.raycast(_eye, _fwd, range, this.local.collider);
+    if (hit) _end.set(hit.point.x, hit.point.y, hit.point.z);
+    else _end.copy(_eye).addScaledVector(_fwd, range);
+    this.laser = [r2(_end.x), r2(_end.y), r2(_end.z)];
+    this.laserPoint.copy(_end); // nokta, kamera bu karede güncellendikten sonra çizilir (bkz. update)
+    if (now - this.laserSent >= 50) {
+      this.laserSent = now;
+      this.net.emit(MSG.LASER, { p: this.laser });
+    }
+  }
+
   /** Sunucuyla aynı sabit adımlı fizikle bombaları ilerlet */
   updateGrenades(now) {
     const solids = this.liveSolids;
@@ -1602,6 +1657,7 @@ export class Game {
       while (g.steps < target && n++ < 600) {
         g.steps++;
         if (g.rocket) {
+          if (g.own && this.laser && WEAPONS[g.t].GUIDED) steerRocket(g.sim, this.laser, WEAPONS[g.t].TURN_RATE);
           stepRocket(g.sim, solids);
           continue;
         }
@@ -1617,8 +1673,12 @@ export class Game {
       }
       g.mesh.position.set(g.sim.p[0], g.sim.p[1], g.sim.p[2]);
       if (g.rocket) {
-        // Roket arkasında duman izi bırakır
-        if (g.sim.v[0] || g.sim.v[1] || g.sim.v[2]) this.effects.trail(g.mesh.position);
+        // Roket arkasında duman izi bırakır; burnu uçuş yönüne bakar (güdümlüyken döner)
+        if (g.sim.v[0] || g.sim.v[1] || g.sim.v[2]) {
+          this.effects.trail(g.mesh.position);
+          _tmp.set(g.sim.v[0], g.sim.v[1], g.sim.v[2]).normalize();
+          g.mesh.quaternion.setFromUnitVectors(_yAxis, _tmp);
+        }
       } else if (g.mine) {
         // Mayın yere düz oturur; kurulduktan sonra lamba yanıp söner
         g.mesh.position.y -= 0.05;
@@ -1790,9 +1850,10 @@ export class Game {
             Math.min(1, ((now - (this.chAt ?? now)) / 1000) * 14);
     this.chAt = now;
     hud.setCrosshair(this.chGap);
-    // AWP'de dürbünsüz nişangah yok (CS gibi); dürbünün kendi çizgileri var
+    // AWP'de dürbünsüz nişangah yok (CS gibi); dürbünün kendi çizgileri var.
+    // Bazuka lazeri açıkken nişangahın yerini kırmızı nokta alır (Half-Life RPG gibi).
     hud.setCrosshairVisible(
-      this.alive && this.state !== "ended" && wp.current !== "awp",
+      this.alive && this.state !== "ended" && wp.current !== "awp" && !this.laser,
     );
 
     if (this.state === "countdown") {

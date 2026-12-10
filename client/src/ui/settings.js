@@ -1,3 +1,5 @@
+import { detectLang } from '../i18n.js';
+
 const KEY = 'comic-strike-settings';
 const VERSION = 2; // 2: varsayılan grafik LOW oldu
 
@@ -11,6 +13,7 @@ export const DEFAULTS = {
   volume: 0.6,
   quality: 'low', // varsayılan LOW (akıcı); isteyen ayarlardan HIGH yapar
   autoFullscreen: 'on', // oyuna tıklayınca tam ekrana geç (Ctrl+W koruması da bununla çalışır)
+  lang: detectLang(), // 'tr' | 'en' (ilk açılışta tarayıcı dilinden)
 };
 
 export function loadSettings() {

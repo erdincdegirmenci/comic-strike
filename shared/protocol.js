@@ -32,6 +32,7 @@ export const MSG = {
   RESTART_REQUEST: 'restart_request', // host maçı baştan başlatmak için oylama açar
   VOTE: 'vote', // {yes: bool} oylamaya cevap
   INTERACT: 'interact', // {on: bool} E basılı / bırakıldı (hack terminali)
+  LASER: 'laser', // {p:[x,y,z] | null} bazuka lazer noktası (null: lazer kapandı)
 
   // sunucu → istemci
   ROOM_STATE: 'room_state',
@@ -66,5 +67,6 @@ export const MSG = {
   SPING: 'sping', // sunucunun ping ölçümü (ack ile)
   MAP_STATE: 'map_state', // {emp, ew, wake, tur:{hp,down,team,by,left,aim}, gl:[kırık cam], holo}: harita düzenekleri
   ROBOTS: 'robots', // {r: [[id, x, z, yaw, hp], ...]} alarm robotları (10 Hz)
+  ROCKET: 'rocket', // {g, p:[x,y,z], v:[x,y,z]}: güdümlü roketin güncel konumu / hızı
   GADGET_FX: 'gadget_fx', // {k:'glass'|'vend'|'hack'|'emp'|'mech'|'stomp'|'portal'|'turret_down', ...}: düzenek olayı
 };

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { t } from '../i18n.js';
 
 // Sadece görünüm: gökyüzü geçişi, uzak ufuk siluetleri ve duvar afişleri. Fiziğe ve isabete etkisi yoktur.
 
@@ -136,7 +137,7 @@ function posterMaterials() {
     g.fillStyle = ink;
     const fit = (text, y, size) => {
       g.font = `${size}px Bangers, Impact, sans-serif`;
-      g.fillText(text, 128, y, 216);
+      g.fillText(t(text), 128, y, 216);
     };
     fit(title, sub ? 120 : 160, 76);
     if (sub) fit(sub, 220, 40);

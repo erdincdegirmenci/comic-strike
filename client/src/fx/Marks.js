@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MARK } from '@comic-strike/shared/constants.js';
+import { t } from '../i18n.js';
 
 function markTexture(label, name, color) {
   const c = document.createElement('canvas');
@@ -26,6 +27,7 @@ function markTexture(label, name, color) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineWidth = 8;
+  label = t(label);
   g.strokeText(label, 128, 70);
   g.fillStyle = '#ffffff';
   g.fillText(label, 128, 70);

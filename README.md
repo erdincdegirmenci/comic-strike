@@ -141,8 +141,8 @@ Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **sü
 | **BUZ ARENASI** | Hepsi | Kaygan buz zemin, igluler, tüneller |
 | **HURDALIK** | Hepsi | En büyük klasik harita: yüksek platform ve köprüler, depo, iskele, konteyner sahası, boru rafı, iki katlı ofis, basamaklı hurda tepesi |
 | **NİŞANCI DÜELLOSU** | Hepsi | **Sadece AWP**, uzun menzil: doğuş noktalarını koruyan taş siper duvarları, kum torbası hatları, çatılı kuleler, çatısına çıkılan yıkık ev, basamaklı tepe |
-| **NİŞAN ARENASI** | Hepsi | **Sadece AWP**: yüksek doğuş balkonları, pencereli orta duvar, köşe kuleleri, zıplayıp bakmak için sandıklar |
 | **SIFIR YERÇEKİMİ** | Hepsi | Düşük yerçekimli uzay istasyonu (zıplama ~2 kat yüksek). **A:** kontrol merkezi, **B:** reaktör odası (reaktörün etrafında halka iskele), **orta:** kurşun geçirmez cam koridor; yaşam modülü, laboratuvar, itme pedleri |
+| **OFİS** | Hepsi | Gerçek bir ofisten esinli: iki takımın açık ofis salonu (masa adaları, bölme panolar, tuğla duvar ve perdeli pencereler, arkada arşiv odası ve cam toplantı odalı asma kat). İki salonun arasındaki geçidin iki yanında cam duvarlı toplantı odaları. Salon kapıları uzun koridora açılır; karşıda tek kapılı ortak mutfak (tezgâh, langırt, masa tenisi, PS5 bağlı TV ve kanepeler). Mutfaktan gri tenteli verandaya ve binayı çevreleyen beton bahçeye çıkılır; koridor binadan dışarı uzayıp danışmalı geniş giriş holüne ulaşır (tek giriş kapısı, holde boydan boya turnike), kapının önünde, binanın doğusu boyunca tek sıra park edilmiş arabalar ve ağaç sırasıyla geniş beton otopark; dış yolların hepsi beton; koridorun kapalı ucunda kahve ve yiyecek otomatı |
 | **DEV ODA** | Sadece Herkes Tek ve Silah Yarışı | Minicik oyuncular dev bir çocuk odasında: masa, iki katlı kitaplık, altına saklanılan yatak ve kanepe, oyuncak kale, karton kutu kalesi, **hareket eden oyuncak tren**, trambolinler |
 
 **Oyuncak tren:** dev masanın altındaki düz rayda iki durak arasında gidip gelir, uçlarda 5 sn bekler. Yan kapılardan vagona binilir; tren seni taşır. Ayakta pencereden görüp ateş edebilirsin (vurulabilirsin de), çömelince duvarın arkasında tamamen saklanırsın. Mayın ve sahte kopya trenin üstünde durmaz.
@@ -223,7 +223,10 @@ Haritalar kutu listelerinden oluşur (doğuş noktaları, bayrak üsleri, zıpla
 
 - `shared/map.js`: Şehir Arenası
 - `shared/maps.js`: Havuz Partisi, Buz Arenası, Hurdalık ve harita listesi
-- `shared/funmaps.js`: Nişancı Düellosu, Nişan Arenası, Sıfır Yerçekimi
+- `shared/funmaps.js`: Nişancı Düellosu, Sıfır Yerçekimi
+- `shared/office.js`: Ofis
+
+**Dil:** Ayarlar → DİL / LANGUAGE (Türkçe / English). İlk açılışta tarayıcı diline göre seçilir. Yazılar `client/src/i18n.js` ile ekrana girerken çevrilir; sözlük `client/src/i18n_strings.js`.
 - `shared/toyroom.js`: Dev Oda
 
 Sunucu ortam değişkenleri:

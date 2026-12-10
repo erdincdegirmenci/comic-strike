@@ -1,7 +1,7 @@
 import {
   PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS,
 } from '@comic-strike/shared/constants.js';
-import { stepGrenade, throwVelocity } from '@comic-strike/shared/grenade.js';
+import { stepGrenade, throwVelocity, steerRocket } from '@comic-strike/shared/grenade.js';
 import { MSG } from '@comic-strike/shared/protocol.js';
 import { MAPS, MAP_IDS, DEFAULT_MAP, solidsOf, flagBases } from '@comic-strike/shared/maps.js';
 import { trainSolids, trainCarry, onTrain } from '@comic-strike/shared/train.js';
@@ -872,8 +872,36 @@ export class Room {
     this.emit(MSG.GRENADE, { g: g.g, t: g.t, id: p.id, o, v });
   }
 
+  /** Bazuka lazeri: oyuncunun kırmızı noktası (null = kapalı). Uçuştaki roketleri bu noktaya yönlendirir. */
+  onLaser(id, d) {
+    const p = this.players.get(id);
+    if (!p) return;
+    if (!p.alive || !d || !isVec(d.p) || !WEAPONS[p.weapon]?.GUIDED) {
+      p.laser = null;
+      return;
+    }
+    p.laser = { p: d.p, t: Date.now() };
+  }
+
+  /** Roketi atanın lazeri açık ve tazeyse lazer noktası, değilse null */
+  laserOf(g) {
+    const w = WEAPONS[g.t];
+    const by = g.by;
+    const l = by?.laser;
+    if (!w.GUIDED || !l || !by.alive || by.weapon !== g.t || !this.players.has(by.id)) return null;
+    if (Date.now() - l.t > w.LASER_TIMEOUT) return null;
+    return l.p;
+  }
+
+  /** Güdümlü roket: atanın lazeri açıksa hızını o noktaya doğru çevir. Döndüyse true. */
+  steerRocket(g) {
+    const target = this.laserOf(g);
+    return !!target && steerRocket(g.sim, target, WEAPONS[g.t].TURN_RATE);
+  }
+
   /** Roketi bir adım ilerlet: duvara ya da rakibe çarparsa true */
   stepRocket(g) {
+    if (this.steerRocket(g)) g.steered = true;
     const v = g.sim.v;
     const speed = Math.hypot(v[0], v[1], v[2]);
     const len = speed * GRENADE.STEP;
@@ -963,6 +991,12 @@ export class Room {
         g.steps++;
       }
       if (w.ROCKET || w.IMPACT) {
+        // Güdümlü roket yön değiştirdiyse herkes görsün (en sık 20 Hz)
+        if (w.GUIDED && g.steered && !impact && now - (g.lastSync ?? 0) >= 50) {
+          g.steered = false;
+          g.lastSync = now;
+          this.emit(MSG.ROCKET, { g: g.g, p: g.sim.p.map(r3), v: g.sim.v.map(r3) });
+        }
         // Roket / molotof: çarpınca (ya da süresi dolunca) patlar
         if (!impact && now - g.born < (w.LIFETIME ?? w.FUSE)) continue;
         this.grenades.splice(i, 1);

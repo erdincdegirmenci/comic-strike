@@ -4,6 +4,7 @@ import {
   moverPos, armState, laserOn, laserLeft, mechState, mechFeet, MECH_SHAPE,
 } from '@comic-strike/shared/gadgets.js';
 import { part, toon, addOutline } from '../fx/Toon.js';
+import { t } from '../i18n.js';
 
 // Harita düzeneklerinin görünümü ve (hareketli olanların) çarpışma kutuları.
 // Konumlar shared/gadgets.js'ten sunucu saatine göre hesaplanır; olaya bağlı durum setState ile gelir.
@@ -32,10 +33,10 @@ function holoTexture(title, sub, hacked) {
   g.textBaseline = 'middle';
   g.fillStyle = '#ffffff';
   g.font = '54px Bangers, Impact, sans-serif';
-  g.fillText(title, 256, sub ? 42 : 56, 480);
+  g.fillText(t(title), 256, sub ? 42 : 56, 480);
   if (sub) {
     g.font = '26px Bangers, Impact, sans-serif';
-    g.fillText(sub, 256, 86, 480);
+    g.fillText(t(sub), 256, 86, 480);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

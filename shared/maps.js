@@ -3,7 +3,8 @@
 // Kırmızı takım -Z, mavi takım +Z tarafında; haritalar Z=0'a göre aynalanır.
 import { CITY_ARENA } from "./map.js";
 import { addTunnel, carve, tunnelExits } from "./tunnel.js";
-import { sniperDuel, aimArena, spaceStation } from "./funmaps.js";
+import { sniperDuel, spaceStation } from "./funmaps.js";
+import { officeMap } from "./office.js";
 import { toyRoom } from "./toyroom.js";
 import { neoFactory } from "./neoist.js";
 
@@ -1278,8 +1279,8 @@ export const MAPS = {
   scrap: scrapyard(),
   // Eğlence haritaları (shared/funmaps.js)
   sniper: sniperDuel(builder),
-  aim: aimArena(builder),
   station: spaceStation(builder),
+  office: officeMap(builder), // gerçek bir ofisten esinli açık ofis (shared/office.js)
   giant: toyRoom(builder), // sadece Herkes Tek (shared/toyroom.js)
   neoist: neoFactory(builder), // bilim kurgu: robot fabrikası + neon şehir (shared/neoist.js, düzenekler shared/gadgets.js)
 };

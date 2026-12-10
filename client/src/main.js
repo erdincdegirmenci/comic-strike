@@ -14,9 +14,11 @@ import { Chat } from './ui/Chat.js';
 import { Vote } from './ui/Vote.js';
 import { makeWeaponIcons } from './ui/weaponIcons.js';
 import { toon } from './fx/Toon.js';
+import { initI18n } from './i18n.js';
 
 async function boot() {
   const settings = loadSettings();
+  initI18n(settings.lang); // yazılar seçili dile çevrilsin (sonradan eklenenler de)
   const canvas = document.getElementById('game');
   const view = new Renderer(canvas, settings);
 

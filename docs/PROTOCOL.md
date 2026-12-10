@@ -21,6 +21,7 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `spray` | `{p, n}` | Duvara sticker (nokta + yüzey normali) |
 | `set_loadout` | `{primary, pistol, nade}` | Silah seçimi. Doğuştan sonra 10 sn içinde ve ateş etmeden hemen, yoksa sonraki doğuşta |
 | `set_mode` | `'tdm' \| 'ctf' \| 'ffa'` | Oyun modu (sadece host, lobide). Herkes Tek'te tüm oyuncuların takımı `ffa` olur |
+| `laser` | `{p:[x,y,z] \| null}` | Bazuka lazer noktası (sağ tık basılıyken ~20/sn). `null` = lazer kapandı. Uçuştaki roket bu noktaya döner |
 | `fall` | `{v}` | Yere sert iniş hızı (m/s). Hasarı sunucu hesaplar, üst sınırlı (`FALL` sabitleri) |
 
 ## Sunucu → İstemci
@@ -40,6 +41,7 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `reward` | `{hp?, reserve, w, kill?}`: Herkes Tek öldürme ödülü (`kill:1`) ya da şarjör bitmesin diye verilen yedek |
 | `flag` | `{team, ev, by, s}`: CTF bayrak olayı — `ev`: `take` (kapıldı) · `drop` (taşıyıcı öldü) · `return` (üsse döndü) · `capture` (sayı). Snapshot'ta `f: [[durum, taşıyıcıId, x, y, z] ×2]` (durum 0 üste, 1 taşınıyor, 2 yerde) |
 | `grenade` | `{g, t, id, o, v}`: bomba atıldı; herkes `shared/grenade.js` ile aynı yörüngeyi hesaplar |
+| `rocket` | `{g, p, v}`: güdümlü roket yön değiştirdi (en sık 20/sn); istemci konum/hızı bununla düzeltir |
 | `boom` | `{g, t, p}`: bomba patladı / sis açıldı |
 | `sprayed` | `{id, c, p, n}`: sticker yapıştırıldı |
 | `loadout` | `{loadout, ammo, nades, now}`: silah seçimi kaydedildi (`now` = hemen uygulandı) |

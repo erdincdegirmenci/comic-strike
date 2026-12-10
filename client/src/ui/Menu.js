@@ -4,6 +4,7 @@ import { MAPS, MAP_IDS } from '@comic-strike/shared/maps.js';
 import { saveSettings } from './settings.js';
 import { drawSpray } from '../fx/Sprays.js';
 import { WeaponPreview } from './WeaponPreview.js';
+import { setLang } from '../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -486,7 +487,7 @@ export class Menu {
     if (!Array.isArray(list) || !list.length) {
       const empty = document.createElement('p');
       empty.className = 'rooms-empty';
-      empty.textContent = 'Şu an açık oda yok. CREATE ROOM ile sen kur!';
+      empty.textContent = 'Şu an açık oda yok. ODA KUR ile sen kur!';
       box.append(empty);
       return;
     }
@@ -755,10 +756,12 @@ export class Menu {
     bind('set-quality', 'quality', (v) => v, String);
     bind('set-hand', 'hand', (v) => v, String);
     bind('set-autofs', 'autoFullscreen', (v) => v, String);
+    bind('set-lang', 'lang', (v) => v, String);
   }
 
   applySettings() {
     saveSettings(this.settings);
+    setLang(this.settings.lang);
     this.input.autoFullscreen = this.settings.autoFullscreen !== 'off';
     this.sfx.setVolume(this.settings.volume);
     this.view.applyQuality(this.settings.quality);

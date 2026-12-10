@@ -19,9 +19,9 @@ export const INTERP_DELAY = 100; // diğer oyuncular kaç ms geriden gösterilir
 // ---- Takımlar ----
 export const TEAMS = ['red', 'blue'];
 export const TEAM_INFO = {
-  red: { name: 'RED', color: '#c4493d', dark: '#6e2a22' },
-  blue: { name: 'BLUE', color: '#3f6fa8', dark: '#22384f' },
-  ffa: { name: 'FFA', color: '#9b5de5', dark: '#3c096c' }, // Herkes Tek: takım yok
+  red: { name: 'KIRMIZI', color: '#c4493d', dark: '#6e2a22' },
+  blue: { name: 'MAVİ', color: '#3f6fa8', dark: '#22384f' },
+  ffa: { name: 'HERKES', color: '#9b5de5', dark: '#3c096c' }, // Herkes Tek: takım yok
 };
 
 /** a ve b birbirine rakip mi? (Herkes Tek modunda herkes herkese rakip) */
@@ -186,9 +186,12 @@ Object.assign(WEAPONS, {
     AUTO: false, SPEED_MULT: 0.98, KICK: 2,
   },
   bazooka: {
-    id: 'bazooka', cat: 'primary', NAME: 'BAZOOKA', kind: 'gun', DESC: 'Roketatar: roket çarptığı yerde patlar',
-    // Roket SPEED m/s ile dümdüz gider, ilk çarptığı yerde RADIUS içinde patlar (doğrudan isabet: tam hasar)
-    ROCKET: true, DAMAGE: 130, RADIUS: 5, SPEED: 32, LIFETIME: 4000, HEADSHOT_MULT: 1,
+    id: 'bazooka', cat: 'primary', NAME: 'BAZOOKA', kind: 'gun', DESC: 'Lazer güdümlü roketatar: sağ tıkla hedefle, roket kırmızı noktaya gider',
+    // Roket SPEED m/s ile gider, ilk çarptığı yerde RADIUS içinde patlar (doğrudan isabet: tam hasar)
+    // Half-Life RPG gibi: sağ tık basılıyken kırmızı lazer noktası çıkar; uçuştaki roket her an o noktaya
+    // döner (en fazla TURN_RATE rad/s). Lazer kapalıysa roket dümdüz gider.
+    ROCKET: true, DAMAGE: 130, RADIUS: 5, SPEED: 32, LIFETIME: 7000, HEADSHOT_MULT: 1,
+    GUIDED: true, TURN_RATE: 3.2, LASER_RANGE: 200, LASER_TIMEOUT: 400,
     FIRE_INTERVAL: 1200, MAG_SIZE: 1, RESERVE: 3, RELOAD_TIME: 3000, RANGE: 200,
     SPREAD_BASE: 0.003, SPREAD_MOVE: 0.02, SPREAD_RUN: 0.04, SPREAD_AIR: 0.06, RECOIL: 0.06,
     AUTO: false, SPEED_MULT: 0.8, KICK: 2.2,
