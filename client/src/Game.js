@@ -20,9 +20,11 @@ import {
   REVENGE,
   GUN_LADDER,
   isSolo,
+  ARROW,
+  FLAG,
 } from "@comic-strike/shared/constants.js";
 import { solidsOf } from "@comic-strike/shared/maps.js";
-import { stepGrenade, stepRocket, steerRocket } from "@comic-strike/shared/grenade.js";
+import { stepGrenade, stepRocket, steerRocket, stepArrow } from "@comic-strike/shared/grenade.js";
 import { trainCarry, trainSolids } from "@comic-strike/shared/train.js";
 import { carryOf, gadgetSolids, portalAt, moverPos, nightLevel, TURRET, PORTAL, NIGHT } from "@comic-strike/shared/gadgets.js";
 import { LocalPlayer } from "./player/LocalPlayer.js";
@@ -54,6 +56,10 @@ const NADE_GEO = {
 };
 const NADE_COLOR = { decoy: "#f4a261", he: "#52b788", smoke: "#adb5bd", poison: "#7cb518", mine: "#4a4e3a", molotov: "#9c6644", bazooka: "#5c6b3a", flash: "#e9ecef", frost: "#7fd3f5" };
 const _yAxis = new THREE.Vector3(0, 1, 0);
+// Uçan ok parçaları (+Y uçuş yönü)
+const ARROW_SHAFT = new THREE.CylinderGeometry(0.018, 0.018, 0.8, 6);
+const ARROW_HEAD = new THREE.ConeGeometry(0.045, 0.14, 6);
+const ARROW_FLETCH = new THREE.BoxGeometry(0.1, 0.16, 0.012);
 // Ateş sesi: silaha göre
 const SHOT_SOUND = { awp: "awp", shotgun: "shotgun", revolver: "revolver", cannon: "revolver" };
 const MINE_LAMP = new THREE.SphereGeometry(0.035, 8, 6);
@@ -138,6 +144,10 @@ export class Game {
     this.lastSpray = -Infinity;
     this.switchBackAt = 0;
     this.chargeStart = 0; // bomba basılı tutuluyorsa başlangıç anı
+    this.drawStart = 0; // yay geriliyorsa (sol tık basılı) başlangıç anı
+    this.bowCancel = false; // sağ tıkla germe iptal edildi: sol tık bırakılana kadar yeniden gerilmez
+    this.myFlags = 0; // sunucunun bana koyduğu durum bayrakları (yanma, zehir)
+    this.statusFxT = 0; // yanan / zehirlenen oyuncuların parçacık zamanlayıcısı
     this.fov = null;
     this.protectedUntil = 0; // doğuş koruması bitiş anı (performance.now)
     this.mode = "tdm";
@@ -206,6 +216,14 @@ export class Game {
     on(MSG.DECOY, this.onDecoy);
     on(MSG.DECOY_END, this.onDecoyEnd);
     on(MSG.GUN, this.onGun);
+    on(MSG.ARROWS, (d) => {
+      this.weapon.arrows = [...d.a];
+      if (d.kill) {
+        this.hud.flagNotice(`+${ARROW.KILL_BONUS} OK (HER TÜRDEN)`, "good");
+        this.sfx.pickup();
+      }
+    });
+    on(MSG.SHOUT, this.onShout);
     on(MSG.HOOKED, this.onHooked);
     on(MSG.FROZEN, this.onFrozen);
     on(MSG.BLIND, (d) => {
@@ -259,6 +277,7 @@ export class Game {
       if (id === this.myId) {
         this.hp = hp;
         this.myPing = rtt;
+        this.myFlags = alive ? flags : 0;
         continue;
       }
       const r = this.remotes.get(id);
@@ -275,7 +294,9 @@ export class Game {
       this.alive = true;
       this.hp = PLAYER.MAX_HP;
       this.deathT = 0;
-      this.weapon.reset(d.ammo, d.nades, d.loadout, d.reserve);
+      this.weapon.reset(d.ammo, d.nades, d.loadout, d.reserve, d.arrows);
+      this.drawStart = 0;
+      this.myFlags = 0;
       this.local.resetStamina();
       this.weapon.visible = true;
       this.switchBackAt = 0;
@@ -415,7 +436,7 @@ export class Game {
     if (d.reserve) Object.assign(this.weapon.reserve, d.reserve);
     if (d.hp) this.hp = d.hp;
     if (d.kill) {
-      this.hud.flagNotice("+25 CAN · +1 ŞARJÖR", "good");
+      this.hud.flagNotice(d.arrows ? "+25 CAN" : "+25 CAN · +1 ŞARJÖR", "good");
       this.sfx.pickup();
     }
   }
@@ -471,7 +492,7 @@ export class Game {
 
   onDamaged(d) {
     this.hp = d.hp;
-    const soft = d.w === "poison" || d.w === "molotov" || d.w === "water" || !!WEAPONS[d.w]?.SPRAY;
+    const soft = d.w === "poison" || d.w === "molotov" || d.w === "water" || d.w === "arrow_fire" || d.w === "arrow_poison" || !!WEAPONS[d.w]?.SPRAY;
     this.shake = Math.max(this.shake, soft ? 0.08 : 0.25);
     this.sfx.hurt();
     // Hasar yönü: saldırganın bize göre açısı
@@ -518,6 +539,12 @@ export class Game {
                       ? "KIZARDI!"
                       : d.w === "freezer"
                         ? "BUZ GİBİ!"
+                        : d.w === "bow"
+                          ? "THUNK!"
+                          : d.w === "arrow_fire"
+                            ? "CIZZZ!"
+                            : d.w === "arrow_poison"
+                              ? "ZEHİRLENDİ!"
               : KILL_WORDS[Math.floor(Math.random() * KILL_WORDS.length)];
     const r = this.remotes.get(d.v);
     if (r) {
@@ -609,7 +636,21 @@ export class Game {
     this.sfx[id === "freezer" ? "frost" : "flame"](volume);
   }
 
+  /** Uçan ok: gövde + türüne göre renkli uç + tüyler; +Y uçuş yönüne bakar */
+  arrowMesh(type) {
+    const g = new THREE.Group();
+    const shaft = part(ARROW_SHAFT, "#c9a46b", 0.008);
+    shaft.position.y = -0.2;
+    const head = part(ARROW_HEAD, ARROW[ARROW.TYPES[type]]?.color ?? "#d9d9d9", 0.008);
+    head.position.y = 0.2;
+    const fl = part(ARROW_FLETCH, type === 1 ? "#b8473b" : type === 2 ? "#5f8f55" : "#f6efdd", 0.006);
+    fl.position.y = -0.52;
+    g.add(shaft, head, fl);
+    return g;
+  }
+
   onGrenade(d) {
+    if (d.t === "bow") return this.onArrow(d);
     const mesh = part(
       NADE_GEO[d.t] ?? NADE_GEO.he,
       NADE_COLOR[d.t] ?? "#adb5bd",
@@ -653,6 +694,63 @@ export class Game {
     }
   }
 
+  onArrow(d) {
+    const mesh = this.arrowMesh(d.a | 0);
+    mesh.position.set(d.o[0], d.o[1], d.o[2]);
+    _tmp.set(d.v[0], d.v[1], d.v[2]).normalize();
+    mesh.quaternion.setFromUnitVectors(_yAxis, _tmp);
+    this.scene.add(mesh);
+    this.grenades.set(d.g, {
+      mesh,
+      sim: { p: [...d.o], v: [...d.v] },
+      born: performance.now(),
+      steps: 0,
+      arrow: true,
+      a: d.a | 0,
+      t: d.t,
+      stuckUntil: 0,
+    });
+    if (d.id !== this.myId) {
+      const dist = mesh.position.distanceTo(this.camera.position);
+      this.sfx.bowShot(Math.max(0, 1 - dist / 45), 0.6);
+    }
+  }
+
+  /** "YA HAK!" narası: atanın tepesinde büyük yazı (duvar arkasından da görünür) + davul + ses */
+  onShout(d) {
+    const me = d.id === this.myId;
+    const r = me ? null : this.remotes.get(d.id);
+    if (me) _tmp.copy(this.local.position);
+    else if (r && r.visible) _tmp.copy(r.root.position);
+    else _tmp.set(d.p[0], d.p[1] - PLAYER.EYE, d.p[2]);
+    const dist = me ? 0 : _tmp.distanceTo(this.camera.position);
+    _tmp.y += 2.6;
+    if (!me) this.effects.bigWord(_tmp, "YA HAK!", "#c0392b", Math.max(1, Math.min(2.6, dist / 18)));
+    this.sfx.shout(Math.max(0.25, 1 - dist / 90));
+    this.speak("Ya Hak!", Math.max(0.3, 1 - dist / 90));
+    const name = me ? "SEN" : (this.roster.get(d.id)?.name ?? "?");
+    this.hud.flagNotice(`${name}: "YA HAK!" (${d.n}. OK)`, me ? "good" : "bad");
+  }
+
+  /** Tarayıcının konuşma sentezi (varsa) ile kısa bir nara */
+  speak(text, volume = 1) {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "tr-TR";
+      const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith("tr"));
+      if (voice) u.voice = voice;
+      u.volume = Math.max(0, Math.min(1, volume * this.sfx.volume * 1.4));
+      u.pitch = 0.6;
+      u.rate = 0.85;
+      synth.cancel();
+      synth.speak(u);
+    } catch {
+      // konuşma sentezi yoksa sadece davul ve yazı
+    }
+  }
+
   /** Güdümlü roketin sunucudaki güncel konumu / hızı */
   onRocket(d) {
     const g = this.grenades.get(d.g);
@@ -662,6 +760,7 @@ export class Game {
   }
 
   onBoom(d) {
+    if (d.t === "bow") return this.onArrowEnd(d);
     const g = this.grenades.get(d.g);
     if (g) {
       this.scene.remove(g.mesh);
@@ -694,6 +793,26 @@ export class Game {
       this.effects.smoke(_tmp, w.RADIUS, (d.rem ?? w.DURATION) / 1000, d.t === "poison");
       if (!d.rem) this.sfx.smokePop(Math.max(0.05, 1 - dist / 50));
     }
+  }
+
+  /** Ok bir oyuncuya çarptı (kaybolur) ya da duvara saplandı (bir süre kalır) */
+  onArrowEnd(d) {
+    const g = this.grenades.get(d.g);
+    _tmp.set(d.p[0], d.p[1], d.p[2]);
+    const dist = _tmp.distanceTo(this.camera.position);
+    this.sfx.arrowHit(Math.max(0, 1 - dist / 35));
+    this.effects.arrowImpact(_tmp, d.a | 0);
+    if (!g) return;
+    if (d.hit) {
+      this.scene.remove(g.mesh);
+      this.grenades.delete(d.g);
+      return;
+    }
+    // Duvara saplandı: sunucunun noktasına otur, ucu biraz gömülsün
+    g.sim.p = [...d.p];
+    g.sim.v = [0, 0, 0];
+    g.mesh.position.copy(_tmp);
+    g.stuckUntil = performance.now() + ARROW.STICK;
   }
 
   // ---------------- Sahte Kopya ----------------
@@ -887,7 +1006,7 @@ export class Game {
       const c = carryOf(map, pos, this.gadgetT, t);
       if (c) this.local.shift3(c[0], c[1], c[2]);
       // Platform tepeden üstüne indiyse (asansör boşluğunda kalan, yuvaya düşen) platformun üstüne çık
-      for (const m of g.movers) {
+      for (const m of g.movers ?? []) {
         const [mx, my, mz] = moverPos(m, t);
         const d = m.deck;
         const top = my + d.y;
@@ -1399,9 +1518,8 @@ export class Game {
 
     if (input.pressed("KeyF")) this.throwHook(now);
     if (input.pressed("KeyT")) this.spray(now);
-    if ((input.pressed("KeyE") && !this.nearTerminal) || input.middleClicked) this.mark(now);
-
     const w = wp.def;
+    if ((input.pressed("KeyE") && !this.nearTerminal && w.kind !== "bow") || input.middleClicked) this.mark(now);
     if (input.pressed("KeyR")) this.reload(now);
 
     // Sağ tık: AWP'de dürbün, bıçakta ağır saldırı
@@ -1419,6 +1537,7 @@ export class Game {
     // Sağ tık basılı: nişan al (AWP dışındaki ateşli silahlar)
     wp.aiming = wp.canAim && input.rightDown && !wp.reloading;
 
+    if (w.kind === "bow") return this.handleBow(now);
     if (w.kind === "grenade") {
       // Basılı tut: güç dolar; bırakınca at. Sağ tık iptal eder.
       if (!this.chargeStart && input.mouseClicked && wp.canFire(now))
@@ -1455,6 +1574,74 @@ export class Game {
       this.reload(now);
   }
 
+  // ---------------- Yay ----------------
+
+  /** Yay gerginliği 0..1 (sol tık basılı tutuldukça artar) */
+  get bowDraw() {
+    return this.drawStart ? Math.min(1, (performance.now() - this.drawStart) / WEAPONS.bow.DRAW_TIME) : 0;
+  }
+
+  /**
+   * Sol tık basılı tut: yay gerilir · bırak: ok atılır (ne kadar gerildiyse o kadar uzağa; kısa tıkta zayıf atış)
+   * Sağ tık: germeyi iptal (sol tık bırakılana kadar yeniden gerilmez) · E: sıradaki ok türü
+   */
+  handleBow(now) {
+    const input = this.input;
+    const wp = this.weapon;
+    if (input.pressed("KeyE")) this.nextArrowType(true);
+    // Seçili türden ok kalmadıysa kalan türe geç
+    if (!(wp.arrows[wp.arrowType] > 0)) this.nextArrowType(false);
+    if (!input.mouseDown && !input.mouseClicked) this.bowCancel = false;
+    if (input.rightClicked && this.drawStart) {
+      this.drawStart = 0;
+      this.bowCancel = true;
+    }
+    const ready = now >= wp.nextFire && wp.arrows[wp.arrowType] > 0;
+    if (input.mouseDown && ready && !this.drawStart && !this.bowCancel) {
+      this.drawStart = now;
+      this.sfx.bowDraw(0.8);
+    }
+    wp.draw = this.bowDraw;
+    if (this.drawStart && !input.mouseDown) {
+      // Sol tık bırakıldı: oku at
+      if (wp.canFire(now)) this.shootArrow(now);
+      else this.drawStart = 0;
+    } else if (!this.drawStart && input.mouseClicked && !input.mouseDown && !this.bowCancel && wp.canFire(now)) {
+      this.shootArrow(now); // aynı karede basılıp bırakılan kısa tık: zayıf atış
+    }
+  }
+
+  /** Sıradaki ok türü (bitmiş türler atlanır). manual: E ile değiştirildi (ses + bilgi) */
+  nextArrowType(manual) {
+    const wp = this.weapon;
+    const n = ARROW.TYPES.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (wp.arrowType + k) % n;
+      if (wp.arrows[i] > 0 || (k === n && manual)) {
+        if (i === wp.arrowType) return;
+        wp.arrowType = i;
+        this.drawStart = 0;
+        if (manual) {
+          this.sfx.draw();
+          this.hud.flagNotice(ARROW[ARROW.TYPES[i]].NAME, "good");
+        }
+        return;
+      }
+    }
+  }
+
+  shootArrow(now) {
+    const wp = this.weapon;
+    const draw = this.bowDraw;
+    this.protectedUntil = 0;
+    this.aim();
+    const type = wp.arrowType;
+    wp.fire(now);
+    this.drawStart = 0;
+    this.sfx.bowShot(1, draw);
+    this.net.emit(MSG.SHOOT, { d: [r3(_fwd.x), r3(_fwd.y), r3(_fwd.z)], c: r2(draw), a: type });
+  }
+
   // ---------------- Kare güncellemesi ----------------
 
   update(dt) {
@@ -1475,7 +1662,8 @@ export class Game {
       // Dürbünde hassasiyet yakınlaştırmaya göre düşer
       const zoom = Math.min(1, this.camera.fov / this.settings.fov);
       this.local.look(look.dx, look.dy, this.settings.sensitivity * zoom);
-      this.local.speedMult = this.weapon.def.SPEED_MULT;
+      // Yay gerilirken yavaş yürünür
+      this.local.speedMult = this.weapon.def.SPEED_MULT * (this.weapon.def.kind === "bow" ? 1 - WEAPONS.bow.DRAW_SLOW * this.weapon.draw : 1);
       this.local.scoped = this.weapon.scope > 0;
       this.local.aiming = this.weapon.aiming;
       this.local.update(dt, input, controls);
@@ -1488,10 +1676,14 @@ export class Game {
     }
 
     if (controls) this.handleWeaponInput(now);
-    else this.weapon.aiming = false;
+    else {
+      this.weapon.aiming = false;
+      this.drawStart = 0;
+      this.weapon.draw = 0;
+    }
     this.updateLaser(now, controls);
     this.updateTrajectory(controls);
-    if (input.locked && this.state !== "ended" && this.mode !== "gun" && input.pressed("KeyB"))
+    if (input.locked && this.state !== "ended" && this.mode !== "gun" && !this.world.map.arsenal && input.pressed("KeyB"))
       this.onBuyMenu?.();
     this.weapon.update(dt, now, this.local, look);
 
@@ -1526,6 +1718,16 @@ export class Game {
         return c ? [c[0] + dx, c[1], c[2]] : dx;
       });
     for (const r of this.remotes.values()) r.update(renderT, dt, carry);
+    // Alevli / zehirli okla vurulanların üstünde alev / yeşil duman
+    this.statusFxT += dt;
+    if (this.statusFxT > 0.08) {
+      this.statusFxT = 0;
+      for (const r of this.remotes.values()) {
+        const f = r.flags ?? 0;
+        if (r.alive !== false && r.visible && f & (FLAG.BURNING | FLAG.POISONED))
+          this.effects.statusFx(r.root.position, (f & FLAG.BURNING) !== 0, (f & FLAG.POISONED) !== 0);
+      }
+    }
     for (const r of this.decoys.values()) r.update(renderT, dt);
     this.updateBodies();
     this.flags.update(
@@ -1652,6 +1854,10 @@ export class Game {
   updateGrenades(now) {
     const solids = this.liveSolids;
     for (const [gid, g] of this.grenades) {
+      if (g.arrow) {
+        this.updateArrow(gid, g, now, solids);
+        continue;
+      }
       const target = Math.floor((now - g.born) / 1000 / (1 / 60));
       let n = 0;
       while (g.steps < target && n++ < 600) {
@@ -1690,6 +1896,38 @@ export class Game {
         this.scene.remove(g.mesh);
         this.grenades.delete(gid);
       }
+    }
+  }
+
+  /** Ok: sunucuyla aynı yer çekimli adımlar; uçarken iz bırakır, saplanınca bir süre kalır */
+  updateArrow(gid, g, now, solids) {
+    if (g.stuckUntil) {
+      if (now > g.stuckUntil) {
+        this.scene.remove(g.mesh);
+        this.grenades.delete(gid);
+      }
+      return;
+    }
+    const target = Math.floor((now - g.born) / 1000 / (1 / 60));
+    let n = 0;
+    let stopped = false;
+    while (g.steps < target && n++ < 600 && !stopped) {
+      g.steps++;
+      stopped = stepArrow(g.sim, solids);
+    }
+    g.mesh.position.set(g.sim.p[0], g.sim.p[1], g.sim.p[2]);
+    const v = g.sim.v;
+    if (v[0] || v[1] || v[2]) {
+      _tmp.set(v[0], v[1], v[2]).normalize();
+      g.mesh.quaternion.setFromUnitVectors(_yAxis, _tmp);
+      this.effects.arrowTrail(g.mesh.position, g.a);
+    } else if (stopped && !g.stuckUntil) {
+      // Yerelde duvara değdi; sunucunun BOOM'u gelene kadar orada beklesin
+      g.stuckUntil = now + ARROW.STICK;
+    }
+    if (now - g.born > ARROW.LIFETIME + 1500 && !g.stuckUntil) {
+      this.scene.remove(g.mesh);
+      this.grenades.delete(gid);
     }
   }
 
@@ -1751,10 +1989,12 @@ export class Game {
     else {
       const ads = this.alive ? wp.adsT : 0;
       const sprint = this.alive ? wp.sprint : 0;
+      const draw = this.alive && wp.def.kind === "bow" ? wp.draw : 0;
       fov =
         this.settings.fov *
         (1 - (1 - ADS.FOV_MULT) * ads) *
-        (1 + 0.08 * sprint);
+        (1 + 0.08 * sprint) *
+        (1 - 0.12 * draw); // yay gerildikçe hafif yakınlaşma
     }
     if (this.fov === null || Math.abs(fov - this.fov) > 0.01) {
       this.fov = fov;
@@ -1774,9 +2014,12 @@ export class Game {
         : null,
       this.local.exhausted,
     );
+    const poisonedMe = this.alive && (this.myFlags & FLAG.POISONED) !== 0;
     hud.setPoison(
-      this.alive ? this.effects.poisonDensity(this.camera.position) : 0,
+      this.alive ? Math.max(this.effects.poisonDensity(this.camera.position), poisonedMe ? 0.55 : 0) : 0,
     );
+    hud.setBurning(this.alive && (this.myFlags & FLAG.BURNING) !== 0);
+    hud.setArrows(this.alive && wp.def.kind === "bow" && this.state !== "ended" ? wp.arrows : null, wp.arrowType);
     hud.setWeapons(
       wp.current,
       wp.owned,
@@ -1827,7 +2070,7 @@ export class Game {
     hud.setTime(this.timeLeft - elapsed);
     const scoped = this.alive && wp.scope > 0;
     hud.setScope(scoped);
-    hud.setCharge(this.alive && this.chargeStart ? this.charge : 0);
+    hud.setCharge(this.alive ? (this.chargeStart ? this.charge : wp.def.kind === "bow" ? wp.draw : 0) : 0);
     const b = this.blind;
     // Flaş: önce tam beyaz, sürenin son yarısında yavaşça açılır
     hud.setBlind(this.alive && b && now < b.until ? b.k * Math.min(1, (b.until - now) / (b.ms * 0.55)) : 0);

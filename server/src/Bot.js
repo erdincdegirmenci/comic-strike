@@ -5,8 +5,9 @@ import {
   FLAG_STATE,
   TEAMS,
   isEnemy,
+  ARROW,
 } from "@comic-strike/shared/constants.js";
-import { stepGrenade, throwVelocity } from "@comic-strike/shared/grenade.js";
+import { stepGrenade, throwVelocity, bowSpeed, bowPower } from "@comic-strike/shared/grenade.js";
 import { castShot } from "./HitScan.js";
 
 // Sunucu tarafında çalışan pratik botları.
@@ -277,7 +278,32 @@ const BOT = {
 };
 
 /** Silaha göre botun durmak istediği uzaklık */
-const preferredRange = (w) => (w.kind === "melee" ? 1.2 : w.SPRAY ? 4.5 : w.PELLETS ? 6 : 12);
+const preferredRange = (w) => (w.kind === "melee" ? 1.2 : w.SPRAY ? 4.5 : w.PELLETS ? 6 : w.kind === "bow" ? 22 : 12);
+
+/**
+ * Yay: hedefe düşen eğik atışın yönü ve germe oranı. Önce hedefe rahat yetecek gücü seçer, sonra alçak
+ * yörüngenin açısını hesaplar (eğik atış formülü). { d, c } ya da menzil dışıysa null döner.
+ */
+function aimArrow(from, target, map) {
+  const dx = target[0] - from[0];
+  const dz = target[2] - from[2];
+  const H = target[1] - from[1];
+  const D = Math.hypot(dx, dz) || 0.01;
+  const g = ARROW.GRAVITY;
+  const vmax = bowSpeed(map);
+  // Yetmesi için gereken en düşük hız (v² = g(H + √(H²+D²))); biraz fazlası seçilir ki yörünge basık olsun
+  const need = Math.sqrt(g * (H + Math.hypot(H, D)));
+  let c = 0;
+  for (; c < 1; c += 0.05) if (vmax * bowPower(c) >= need * 1.25) break;
+  c = Math.min(1, c);
+  const v = vmax * bowPower(c);
+  const v2 = v * v;
+  const disc = v2 * v2 - g * (g * D * D + 2 * H * v2);
+  if (disc < 0) return null;
+  const ang = Math.atan((v2 - Math.sqrt(disc)) / (g * D));
+  const ch = Math.cos(ang);
+  return { d: [(dx / D) * ch, Math.sin(ang), (dz / D) * ch], c };
+}
 
 /**
  * (from)'dan hedefe düşecek atışı birkaç açı ve güç deneyerek bulur.
@@ -772,6 +798,20 @@ export class BotBrain {
       p.reloadUntil
     )
       return;
+    if (w.kind === "bow") {
+      // Yay: eğik atışla nişan al, ok türünü rastgele seç (elde olanlardan)
+      const types = (p.arrows ?? []).map((n, i) => (n > 0 ? i : -1)).filter((i) => i >= 0);
+      if (!types.length) return;
+      const e = this.eye();
+      const a = this.aimPos ?? enemy.pos;
+      const aim = aimArrow(e, [a[0], a[1] + 1.1, a[2]], room.map);
+      if (!aim) return;
+      const err = (BOT.AIM_ERR + (moved ? BOT.AIM_ERR_MOVING : 0)) * (1.6 - this.skill) * 0.8;
+      for (let i = 0; i < 3; i++) aim.d[i] += (Math.random() - 0.5) * 2 * err;
+      room.onShoot(p.id, { d: aim.d, c: aim.c, a: types[Math.floor(Math.random() * types.length)] });
+      p.lastShot = now + w.FIRE_INTERVAL * 2 + Math.random() * 600;
+      return;
+    }
     if (w.kind !== "gun" || !(p.ammo[w.id] > 0)) return;
     const e = this.eye();
     const a = this.aimPos ?? enemy.pos;

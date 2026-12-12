@@ -1,4 +1,4 @@
-import { PLAYER, WEAPONS, FLAG, DEFAULT_LOADOUT, playerScore } from '@comic-strike/shared/constants.js';
+import { PLAYER, WEAPONS, FLAG, DEFAULT_LOADOUT, ARROW, playerScore } from '@comic-strike/shared/constants.js';
 
 /** Sunucu tarafında bir oyuncunun tüm durumu. */
 export class Player {
@@ -30,6 +30,9 @@ export class Player {
     this.ammo = {};
     this.nades = {};
     this.reserve = {};
+    this.arsenal = null; // haritanın sabit silahları (yay haritası: ['bow', 'knife']); null = normal seçim
+    this.arrows = null; // yay: [normal, alevli, zehirli] ok sayısı
+    this.dots = []; // üstündeki süreli hasarlar (alevli / zehirli ok)
     this.reloadUntil = 0;
     this.lastShot = 0;
     this.lastSpray = 0;
@@ -56,6 +59,7 @@ export class Player {
     this.grudge = new Map(); // rakip id -> ben onu öldüremeden onun beni kaç kez öldürdüğü
     this.level = 0; // Silah Yarışı basamağı
     this.gunSet = null; // Silah Yarışı'nda eldeki silahlar (diğer modlarda null)
+    this.arrowsShot = 0; // maçta atılan ok (her 10'da bir nara)
   }
 
   /** Doğuşta: donma, körlük, kanca durumlarını temizle */
@@ -67,6 +71,16 @@ export class Player {
     this.chillAt = 0;
     this.hookUntil = 0;
     this.nextHook = 0;
+    this.dots = [];
+  }
+
+  /** Üstünde yanma / zehir var mı (snapshot bayrakları için) */
+  get burning() {
+    return this.dots.some((d) => d.type === 'fire');
+  }
+
+  get poisoned() {
+    return this.dots.some((d) => d.type === 'poison');
   }
 
   get frozen() {
@@ -89,6 +103,19 @@ export class Player {
   /** Doğuşta silah/mermi/bomba sıfırlama */
   resetLoadout() {
     const l = this.loadout;
+    if (this.arsenal) {
+      // Sabit silahlı harita (yay + bıçak): bomba yok, okların her türü dolu
+      this.weapon = this.arsenal[0];
+      this.ammo = {};
+      this.reserve = {};
+      this.nades = {};
+      this.arrows = ARROW.TYPES.map((t) => ARROW[t].COUNT);
+      this.reloadUntil = 0;
+      this.lastShot = 0;
+      this.fired = false;
+      return;
+    }
+    this.arrows = null;
     if (this.gunSet) {
       // Silah Yarışı: sadece sıradaki silah + bıçak, mermi bitmez
       const [w] = this.gunSet;
@@ -114,6 +141,7 @@ export class Player {
   /** Bu oyuncunun elinde olabilecek silahlar */
   owns(w) {
     const l = this.loadout;
+    if (this.arsenal) return this.arsenal.includes(w);
     if (this.gunSet) return this.gunSet.includes(w);
     return w === 'knife' || w === l.primary || w === l.pistol || w === l.nade;
   }

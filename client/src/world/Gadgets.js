@@ -38,9 +38,9 @@ function holoTexture(title, sub, hacked) {
     g.font = '26px Bangers, Impact, sans-serif';
     g.fillText(t(sub), 256, 86, 480);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /** Portal girdabı dokusu */
@@ -234,12 +234,29 @@ export function createGadgets(map, physics) {
     mesh.renderOrder = 5;
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: '#d4fff6' }));
     mesh.add(edges);
-    // Camda hafif çatlak çizgileri (kırılabilir olduğu anlaşılsın)
+    // Camda hafif çatlak çizgileri (kırılabilir olduğu anlaşılsın). Yatay cam (köprü): üst yüzde;
+    // dikey cam (pencere): iki geniş yüzde.
+    const thin = h <= Math.min(w, d) ? 1 : w <= d ? 0 : 2;
+    const crackMat = basic('#ffffff', { transparent: true, opacity: 0.6 });
     for (let i = 0; i < 6; i++) {
-      const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 1.2 + (i % 3) * 0.6), basic('#ffffff', { transparent: true, opacity: 0.6 }));
-      c.position.set(((i % 3) - 1) * 0.8, h / 2 + 0.006, -d / 2 + (i + 0.7) * (d / 6.5));
-      c.rotation.y = (i % 2 ? 0.5 : -0.4);
-      mesh.add(c);
+      if (thin === 1) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 1.2 + (i % 3) * 0.6), crackMat);
+        c.position.set(((i % 3) - 1) * 0.8, h / 2 + 0.006, -d / 2 + (i + 0.7) * (d / 6.5));
+        c.rotation.y = (i % 2 ? 0.5 : -0.4);
+        mesh.add(c);
+      } else {
+        const span = thin === 0 ? d : w;
+        const off = (thin === 0 ? w : d) / 2 + 0.006;
+        const len = Math.min(h * 0.4, 0.5 + (i % 3) * 0.3);
+        const c = new THREE.Mesh(new THREE.BoxGeometry(thin === 0 ? 0.01 : 0.03, len, thin === 2 ? 0.01 : 0.03), crackMat);
+        const u = -span / 2 + (i + 0.7) * (span / 6.5);
+        const v = ((i % 3) - 1) * h * 0.25;
+        const side = i % 2 ? 1 : -1;
+        if (thin === 0) c.position.set(off * side, v, u);
+        else c.position.set(u, v, off * side);
+        c.rotation[thin === 0 ? 'x' : 'z'] = i % 2 ? 0.6 : -0.5;
+        mesh.add(c);
+      }
     }
     group.add(mesh);
     const collider = physics.addBox(mesh.position.x, mesh.position.y, mesh.position.z, w / 2, h / 2, d / 2);
@@ -254,7 +271,7 @@ export function createGadgets(map, physics) {
     const { min, max } = it.gl;
     for (let i = 0; i < 40; i++) {
       const s = new THREE.Mesh(shardGeo, basic('#c7f0fa', { transparent: true, opacity: 0.85 }));
-      s.position.set(min[0] + Math.random() * (max[0] - min[0]), max[1], min[2] + Math.random() * (max[2] - min[2]));
+      s.position.set(min[0] + Math.random() * (max[0] - min[0]), min[1] + Math.random() * (max[1] - min[1]), min[2] + Math.random() * (max[2] - min[2]));
       s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3);
       s.userData.life = 2.5;
       group.add(s);
@@ -411,6 +428,38 @@ export function createGadgets(map, physics) {
     group.add(label);
   }
 
+  // ---------------- Elektrikli ışıklar (map.gadgets.lights) ----------------
+  // power: lamba ve monitörler, EMP'de söner · exit: çıkış tabelaları, hep yanar · emergency: sadece EMP'de yanar
+  const lightMesh = (kind) => {
+    const geos = [];
+    const col = new THREE.Color();
+    for (const b of g.lights ?? []) {
+      if (b.kind !== kind) continue;
+      const w = b.max[0] - b.min[0];
+      const h = b.max[1] - b.min[1];
+      const d = b.max[2] - b.min[2];
+      const geo = new THREE.BoxGeometry(w, h, d);
+      geo.translate((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+      col.set(b.color);
+      const n = geo.attributes.position.count;
+      const cols = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.toArray(cols, i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      geo.deleteAttribute('uv');
+      geo.deleteAttribute('normal');
+      geos.push(geo);
+    }
+    if (!geos.length) return null;
+    const m = new THREE.Mesh(mergeGeometries(geos), basic('#ffffff', { vertexColors: true }));
+    for (const x of geos) x.dispose();
+    group.add(m);
+    return m;
+  };
+  const powerLights = lightMesh('power');
+  lightMesh('exit');
+  const emergencyLights = lightMesh('emergency');
+  if (emergencyLights) emergencyLights.visible = false;
+
   // ---------------- Gece: sokak lambalarının ışık konileri ----------------
   const cones = [];
   const coneMat = basic('#ffe9a8', { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -549,6 +598,9 @@ export function createGadgets(map, physics) {
       }
       const emp = st.emp > 0;
       for (const m of holos) m.visible = !emp && !(Math.random() < 0.02);
+      // Elektrik: kesikken lamba/monitör söner, acil durum lambaları yavaşça yanıp söner
+      if (powerLights) powerLights.visible = !emp;
+      if (emergencyLights) emergencyLights.visible = emp && Math.floor(t / 600) % 3 !== 2;
       // Gece: lamba konileri (EMP'de lambalar da söner)
       coneMat.opacity = emp ? 0 : api.night * 0.2;
       for (const c of cones) c.visible = coneMat.opacity > 0.01;

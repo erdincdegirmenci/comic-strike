@@ -15,7 +15,7 @@ export const MSG = {
   SET_MODE: 'set_mode', // 'tdm' | 'ctf' (sadece host, lobide)
   START_MATCH: 'start_match',
   INPUT: 'input', // {l, p:[x,y,z], y, pi, f}
-  SHOOT: 'shoot', // {d:[x,y,z], h?:1 (bıçak ağır saldırı)}
+  SHOOT: 'shoot', // {d:[x,y,z], h?:1 (bıçak ağır saldırı), c?:0..1 (yay germe), a?:0|1|2 (ok türü)}
   RELOAD: 'reload',
   SWITCH: 'switch', // 'rifle' | 'awp' | 'knife' | 'he' | 'smoke'
   THROW: 'throw', // {d:[x,y,z], c:0..1} elindeki bombayı at (c = basılı tutma oranı)
@@ -68,5 +68,7 @@ export const MSG = {
   MAP_STATE: 'map_state', // {emp, ew, wake, tur:{hp,down,team,by,left,aim}, gl:[kırık cam], holo}: harita düzenekleri
   ROBOTS: 'robots', // {r: [[id, x, z, yaw, hp], ...]} alarm robotları (10 Hz)
   ROCKET: 'rocket', // {g, p:[x,y,z], v:[x,y,z]}: güdümlü roketin güncel konumu / hızı
+  ARROWS: 'arrows', // {a:[normal, alevli, zehirli], kill?:1}: ok sayıları (öldürme ödülü)
+  SHOUT: 'shout', // {id, p:[x,y,z], n}: her 10. okta "YA HAK!" narası
   GADGET_FX: 'gadget_fx', // {k:'glass'|'vend'|'hack'|'emp'|'mech'|'stomp'|'portal'|'turret_down', ...}: düzenek olayı
 };

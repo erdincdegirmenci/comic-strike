@@ -142,12 +142,13 @@ Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **sü
 | **HURDALIK** | Hepsi | En büyük klasik harita: yüksek platform ve köprüler, depo, iskele, konteyner sahası, boru rafı, iki katlı ofis, basamaklı hurda tepesi |
 | **NİŞANCI DÜELLOSU** | Hepsi | **Sadece AWP**, uzun menzil: doğuş noktalarını koruyan taş siper duvarları, kum torbası hatları, çatılı kuleler, çatısına çıkılan yıkık ev, basamaklı tepe |
 | **SIFIR YERÇEKİMİ** | Hepsi | Düşük yerçekimli uzay istasyonu (zıplama ~2 kat yüksek). **A:** kontrol merkezi, **B:** reaktör odası (reaktörün etrafında halka iskele), **orta:** kurşun geçirmez cam koridor; yaşam modülü, laboratuvar, itme pedleri |
-| **OFİS** | Hepsi | Gerçek bir ofisten esinli: iki takımın açık ofis salonu (masa adaları, bölme panolar, tuğla duvar ve perdeli pencereler, arkada arşiv odası ve cam toplantı odalı asma kat). İki salonun arasındaki geçidin iki yanında cam duvarlı toplantı odaları. Salon kapıları uzun koridora açılır; karşıda tek kapılı ortak mutfak (tezgâh, langırt, masa tenisi, PS5 bağlı TV ve kanepeler). Mutfaktan gri tenteli verandaya ve binayı çevreleyen beton bahçeye çıkılır; koridor binadan dışarı uzayıp danışmalı geniş giriş holüne ulaşır (tek giriş kapısı, holde boydan boya turnike), kapının önünde, binanın doğusu boyunca tek sıra park edilmiş arabalar ve ağaç sırasıyla geniş beton otopark; dış yolların hepsi beton; koridorun kapalı ucunda kahve ve yiyecek otomatı |
+| **OFİS** | Hepsi | Gerçek bir ofisten esinli: iki takımın açık ofis salonu (masa adaları, bölme panolar, tuğla duvar ve perdeli pencereler, arkada arşiv odası ve cam toplantı odalı asma kat). İki salonun arasındaki geçidin iki yanında cam duvarlı toplantı odaları. Salon kapıları uzun koridora açılır; karşıda tek kapılı ortak mutfak (tezgâh, langırt, masa tenisi, PS5 bağlı TV ve kanepeler). Mutfaktan gri tenteli verandaya ve binayı çevreleyen beton bahçeye çıkılır; koridor binadan dışarı uzayıp danışmalı geniş giriş holüne ulaşır (tek giriş kapısı, holde boydan boya turnike), kapının önünde, binanın doğusu boyunca tek sıra park edilmiş arabalar ve ağaç sırasıyla geniş beton otopark; dış yolların hepsi beton. Ofis duvarlarında kırılabilir cam pencereler (mermi ve patlamayla kırılır), mutfağın ucundaki dış merdivenle çıkılan klima üniteli çatı; maç ilerledikçe gece çöker, ara ara elektrik kesilir (lambalar ve monitörler söner, acil durum ışıkları yanar); koridorun kapalı ucunda kahve ve yiyecek otomatı |
+| **OKÇULAR VADİSİ** | Silah Yarışı hariç hepsi | **Sadece YAY + bıçak, bomba yok.** Sonbaharda ortaçağ vadisi: her takımın üssünde arkadan merdivenle çıkılan iki taş kule (tepedeki siper bel hizasında, 1 m: kuleden dibe yakın yerler de görünür), kuleler arasında mazgallı sur, çadırlı okçu kampı, nişan tahtaları; ortada tepecikler, yıkık kemer, ahşap gözcü iskelesi, devrik araba ve sonbahar ağaçları; vadiyi kesen sığ dere (içinde az az can kaybedilir) ve üç köprü |
 | **DEV ODA** | Sadece Herkes Tek ve Silah Yarışı | Minicik oyuncular dev bir çocuk odasında: masa, iki katlı kitaplık, altına saklanılan yatak ve kanepe, oyuncak kale, karton kutu kalesi, **hareket eden oyuncak tren**, trambolinler |
 
 **Oyuncak tren:** dev masanın altındaki düz rayda iki durak arasında gidip gelir, uçlarda 5 sn bekler. Yan kapılardan vagona binilir; tren seni taşır. Ayakta pencereden görüp ateş edebilirsin (vurulabilirsin de), çömelince duvarın arkasında tamamen saklanırsın. Mayın ve sahte kopya trenin üstünde durmaz.
 
-Sadece AWP olan haritalarda maç başında silah seçme ekranı açılmaz. Takımlı bir moddayken Dev Oda seçilince mod kendiliğinden Herkes Tek olur.
+Sadece AWP olan haritalarda ve Okçular Vadisi'nde maç başında silah seçme ekranı açılmaz. Takımlı bir moddayken Dev Oda seçilince mod kendiliğinden Herkes Tek olur.
 
 - **Zıplama pedleri / trambolinler** (yeşil oklu diskler): üstüne basınca seni çatılara, platformlara, rafa ya da yatağa fırlatır; pedden inişte düşme hasarı yok.
 - **Eğilerek geçilen yerler:** tır dorsesinin altı, çit kemerleri, kale duvarındaki gizli delik, boru rafı, havada duran konteyner, havalandırma deliği, yatak ve kanepe altı… Ayakta geçilmez, **Ctrl / C** ile çömelince geçilir.
@@ -181,6 +182,22 @@ Her oyuncu bir ana silah, bir tabanca ve bir bomba seçer (**B** tuşu ya da ma�
 | **POPGUN** | 21 / 71 / 15 | 12 + 36 | Hafif, isabetli |
 | **SIXER** | 36 / 108 / 25 | 6 + 30 | Kovboy tabancası, çekilirken parmakta döner |
 | **SHIV** (bıçak) | 35 / 70 · ağır 80 / 160 | — | Sağ tık ağır saldırı |
+
+### Yay (sadece Okçular Vadisi)
+
+Yay hiçbir silah seçim listesinde yoktur; sadece Okçular Vadisi'nde elde olur (yanında bıçak, bomba yok).
+
+- **Sol tık basılı tut:** yay gerilir (1,1 sn'de tam). **Bırakınca** ok atılır: ne kadar gerdiysen o kadar hızlı ve uzağa gider; tam gerilmiş okun düz zemindeki en uzun menzili haritanın en uzun mesafesinin (köşegen) **%80'i** (kısa tıkta zayıf atış, yakına düşer). **Sağ tık:** germeyi iptal et. **E:** ok türü değiştir. Gerilirken yavaş yürünür ve görüş biraz yakınlaşır.
+- Ok mermi gibi dümdüz gitmez: **yer çekimiyle eğik** uçar, uzaktaki hedefe yukarı nişan alınır.
+- Doğuşta her türden **20 ok**; rakip öldürünce her türden **+10 ok**. Her **10. okta** (10, 20, 30…) atan **"YA HAK!"** diye nara atar: başının üstünde duvar arkasından da görünen büyük yazı ve davul sesi çıkar, yeri herkese belli olur.
+
+| Ok | Etki |
+| --- | --- |
+| **NORMAL OK** | Gövde 25, **kafa 100 (tek atış)** |
+| **ALEVLİ OK** | Havada arkasında alev bırakır. Çarptığı rakip 5 sn boyunca saniyede 10 yanar (toplam 50); kafaya isabette ayrıca **anında 50** |
+| **ZEHİRLİ OK** | Havada arkasında yeşil duman bırakır. Çarptığı rakip 10 sn boyunca saniyede 5 can kaybeder (toplam 50); kafaya isabette ayrıca **anında 50** |
+
+Alevli ve zehirli oklar üst üste biner: her ok kendi sayacını taşır, aynı anda birkaç ok varsa vuruşlar toplanır (2 alevli ok → saniyede 20, 2 zehirli ok → saniyede 10; alevli + zehirli birlikte de işler). Yanan / zehirlenen oyuncunun üstünde alev / yeşil duman görünür, ekranının kenarı turuncu / yeşil olur. Ölünce ya da yeniden doğunca süreli hasarlar silinir; doğuş korumasındaki oyuncuya işlemez.
 
 ### Bombalar
 

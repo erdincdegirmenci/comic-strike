@@ -169,6 +169,24 @@ export const TR_EN = {
   'Düştüğü yerde senin kopyan dikilir, rakibi kandırır': 'A copy of you pops up where it lands to fool the enemy',
   'BUZ KÜPÜ': 'ICE CUBE',
   'SAHTE KOPYA': 'DECOY',
+  // ---- Yay / Okçular Vadisi ----
+  'YAY': 'BOW',
+  'Gerdikçe uzağa giden ok: normal, alevli, zehirli': 'The more you draw, the farther it flies: normal, fire, poison',
+  'NORMAL OK': 'ARROW',
+  'ALEVLİ OK': 'FIRE ARROW',
+  'ZEHİRLİ OK': 'POISON ARROW',
+  'OK': 'ARROWS',
+  'SOL TIK BASILI: GER · BIRAK: AT · E: OK DEĞİŞTİR': 'HOLD LMB: DRAW · RELEASE: LOOSE · E: SWITCH ARROW',
+  'OKÇULAR VADİSİ': 'ARCHERS\' VALLEY',
+  'SADECE YAY + BIÇAK · KULELER · DERE': 'BOW + KNIFE ONLY · TOWERS · CREEK',
+  'CIZZZ!': 'SIZZLE!',
+  'ZEHİRLENDİ!': 'POISONED!',
+  '🔥 ALEVLİ OK': '🔥 FIRE ARROW',
+  '☠ ZEHİRLİ OK': '☠ POISON ARROW',
+  '+25 CAN': '+25 HP',
+  'SEN': 'YOU',
+  'Bu haritada sadece YAY + SHIV var, bomba yok. Sol tık basılı: yayı ger · Bırak: oku at · Sağ tık: iptal · E: ok değiştir.':
+    'Only BOW + SHIV on this map, no grenades. Hold LMB: draw the bow · Release: loose · RMB: cancel · E: switch arrow.',
   MOLOTOF: 'MOLOTOV',
   'basılı tut, uzağa at': 'hold to throw farther',
   'arkanı dönersen çok daha kısa': 'much shorter if you turn away',
@@ -323,6 +341,7 @@ export const TR_EN = {
 };
 
 export const TR_EN_NUM = {
+  '+# OK (HER TÜRDEN)': '+# ARROWS (EACH TYPE)',
   '# DK': '# MIN',
   '# dk': '# min',
   '#/# oyuncu': '#/# players',
@@ -397,6 +416,7 @@ export const TR_EN_NUM = {
 
 // İsim / takım adı gibi değişken parçalı kalıplar
 export const TR_EN_RE = [
+  [/^(.+): "YA HAK!" \((\d+)\. OK\)$/, '$1: "YA HAK!" (arrow #$2)'],
   [/^(.+) odası$/, "$1's room"],
   [/^(.+) SENİ VURDU!$/, '$1 GOT YOU!'],
   [/^(.+) KAZANDI!$/, (m, a) => `${tr(a)} WINS!`],

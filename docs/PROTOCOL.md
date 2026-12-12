@@ -14,7 +14,7 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `set_map` | `'city' \| 'pool' \| 'frost'` | Sadece host, lobide |
 | `start_match` | — | Sadece host; herkes hazır olmalı |
 | `input` | `{l, p:[x,y,z], y, pi, f}` | 30/sn. `l`=life no, `p`=ayak pozisyonu, `y`=yaw, `pi`=pitch, `f`=bayraklar (1 hareket, 2 koşu, 4 havada, 8 çömelmiş, 16 dürbün) |
-| `shoot` | `{d:[x,y,z], h?}` | Atış yönü (dağılma dahil). Bıçakta `h:1` ağır saldırı |
+| `shoot` | `{d:[x,y,z], h?, c?, a?}` | Atış yönü (dağılma dahil). Bıçakta `h:1` ağır saldırı. Yayda `c`: germe oranı 0..1, `a`: ok türü (0 normal, 1 alevli, 2 zehirli) |
 | `reload` | — | Elindeki silahı doldurur |
 | `switch` | `'rifle' \| 'awp' \| 'knife' \| 'he' \| 'smoke'` | Silah değiştir |
 | `throw` | `{d:[x,y,z], c}` | Elindeki bombayı at. `c` 0..1: basılı tutma oranı (uzaklık) |
@@ -40,9 +40,11 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `ammo` | `{w, ammo, res}`: reload tamamlandı |
 | `reward` | `{hp?, reserve, w, kill?}`: Herkes Tek öldürme ödülü (`kill:1`) ya da şarjör bitmesin diye verilen yedek |
 | `flag` | `{team, ev, by, s}`: CTF bayrak olayı — `ev`: `take` (kapıldı) · `drop` (taşıyıcı öldü) · `return` (üsse döndü) · `capture` (sayı). Snapshot'ta `f: [[durum, taşıyıcıId, x, y, z] ×2]` (durum 0 üste, 1 taşınıyor, 2 yerde) |
-| `grenade` | `{g, t, id, o, v}`: bomba atıldı; herkes `shared/grenade.js` ile aynı yörüngeyi hesaplar |
+| `grenade` | `{g, t, id, o, v, a?}`: bomba / roket / ok atıldı; herkes `shared/grenade.js` ile aynı yörüngeyi hesaplar (ok: `stepArrow`, yer çekimli) |
 | `rocket` | `{g, p, v}`: güdümlü roket yön değiştirdi (en sık 20/sn); istemci konum/hızı bununla düzeltir |
-| `boom` | `{g, t, p}`: bomba patladı / sis açıldı |
+| `boom` | `{g, t, p}`: bomba patladı / sis açıldı. Okta (`t:'bow'`) `a` ok türü, `hit:1` oyuncuya çarptı (yoksa duvara saplandı) |
+| `arrows` | `{a:[normal, alevli, zehirli], kill?}`: ok sayıları (öldürme ödülü: her türden +10) |
+| `shout` | `{id, p, n}`: her 10. okta "YA HAK!" narası (`n`: atılan ok sayısı) |
 | `sprayed` | `{id, c, p, n}`: sticker yapıştırıldı |
 | `loadout` | `{loadout, ammo, nades, now}`: silah seçimi kaydedildi (`now` = hemen uygulandı) |
 | `match_end` | `{winner, scores, players}` |

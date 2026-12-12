@@ -1,7 +1,7 @@
 import {
-  PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS,
+  PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS, ARROW,
 } from '@comic-strike/shared/constants.js';
-import { stepGrenade, throwVelocity, steerRocket } from '@comic-strike/shared/grenade.js';
+import { stepGrenade, throwVelocity, steerRocket, arrowVelocity } from '@comic-strike/shared/grenade.js';
 import { MSG } from '@comic-strike/shared/protocol.js';
 import { MAPS, MAP_IDS, DEFAULT_MAP, solidsOf, flagBases } from '@comic-strike/shared/maps.js';
 import { trainSolids, trainCarry, onTrain } from '@comic-strike/shared/train.js';
@@ -369,6 +369,11 @@ export class Room {
       this.mode = 'ffa';
       this.assignTeams();
     }
+    // Sabit silahlı haritada (yay) Silah Yarışı oynanmaz
+    if (MAPS[mapId].arsenal && this.gun) {
+      this.mode = DEFAULT_MODE;
+      this.assignTeams();
+    }
     this.broadcastRoom();
   }
 
@@ -378,6 +383,7 @@ export class Room {
     this.assignTeams();
     // Herkes Tek'e özel harita diğer modlarda oynanmaz
     if (!this.ffa && this.map.ffaOnly) this.mapId = DEFAULT_MAP;
+    if (this.gun && this.map.arsenal) this.mapId = DEFAULT_MAP;
     this.broadcastRoom();
   }
 
@@ -540,12 +546,14 @@ export class Room {
     p.resetStatus();
     p.life++;
     p.dmgBy.clear();
-    p.gunSet = this.gun ? this.gunSetFor(p.level) : null;
+    p.arsenal = this.map.arsenal ?? null;
+    p.gunSet = this.gun && !p.arsenal ? this.gunSetFor(p.level) : null;
     if (this.map.forceLoadout) p.loadout = { ...p.loadout, ...this.map.forceLoadout };
     p.resetLoadout();
     if (p.isBot) {
       // Botlar mermi derdine düşmesin
       for (const k of Object.keys(p.reserve)) if (k !== 'knife') p.reserve[k] = 999;
+      if (p.arrows) p.arrows = p.arrows.map(() => 999);
       p.bot.onSpawn();
     }
     p.spawnedAt = now;
@@ -557,7 +565,7 @@ export class Room {
     p.lastInput = now;
     p.record(now);
     this.emit(MSG.RESPAWN, {
-      id: p.id, p: p.pos, yaw: p.yaw, life: p.life, ammo: p.ammo, reserve: p.reserve, nades: p.nades, loadout: this.loadoutFor(p), pr: p.protectedUntil - now,
+      id: p.id, p: p.pos, yaw: p.yaw, life: p.life, ammo: p.ammo, reserve: p.reserve, nades: p.nades, loadout: this.loadoutFor(p), pr: p.protectedUntil - now, arrows: p.arrows,
     });
   }
 
@@ -570,7 +578,7 @@ export class Room {
 
     p.yaw = d.y;
     p.pitch = Math.max(-1.6, Math.min(1.6, d.pi));
-    p.flags = (d.f | 0) & ~(FLAG.PROTECTED | FLAG.FROZEN); // bu bayrakları sadece sunucu koyar
+    p.flags = (d.f | 0) & ~(FLAG.PROTECTED | FLAG.FROZEN | FLAG.BURNING | FLAG.POISONED); // bu bayrakları sadece sunucu koyar
     if (this.state !== 'playing') return; // geri sayımda sadece bakış açısı
 
     const now = Date.now();
@@ -672,6 +680,7 @@ export class Room {
     if (now < p.lastShot) return; // ateş hızı kontrolü (lastShot = bir sonraki izinli an)
     const dir = norm(d.d);
     if (!dir) return;
+    if (w.kind === 'bow') return this.fireArrow(p, w, dir, d, now);
     if (w.kind === 'gun') {
       if (p.reloadUntil || !(p.ammo[w.id] > 0)) return;
       p.ammo[w.id]--;
@@ -922,6 +931,106 @@ export class Room {
     return g.sim.p[1] < this.map.bounds.minY;
   }
 
+  // ---------------- Yay ----------------
+
+  /** Ok at: d.a ok türü (0 normal, 1 alevli, 2 zehirli), d.c germe oranı (0..1). Ok bomba listesinde uçar. */
+  fireArrow(p, w, dir, d, now) {
+    const type = Math.max(0, Math.min(ARROW.TYPES.length - 1, d.a | 0));
+    if (!p.arrows || !(p.arrows[type] > 0)) return;
+    p.arrows[type]--;
+    p.lastShot = now + w.FIRE_INTERVAL * 0.8;
+    p.protectedUntil = 0;
+    p.fired = true;
+    const eye = [p.pos[0], p.pos[1] + p.eyeHeight, p.pos[2]];
+    const wall = castShot(eye, dir, this.solidsAt(now), [], 0.7);
+    const ahead = Math.max(0, Math.min(0.5, wall.distance - 0.1));
+    const o = [eye[0] + dir[0] * ahead, eye[1] + dir[1] * ahead - 0.05, eye[2] + dir[2] * ahead].map(r3);
+    const v = arrowVelocity(dir, typeof d.c === 'number' ? d.c : 0, this.map).map(r3);
+    const g = { g: this.nextGid++, t: 'bow', a: type, by: p, sim: { p: [...o], v: [...v] }, born: now, steps: 0, direct: null, from: eye.map(r2) };
+    this.grenades.push(g);
+    this.emit(MSG.GRENADE, { g: g.g, t: 'bow', id: p.id, o, v, a: type });
+    // Her 10. okta nara: herkes atanın yerini görür
+    p.arrowsShot++;
+    if (p.arrowsShot % ARROW.SHOUT_EVERY === 0) this.emit(MSG.SHOUT, { id: p.id, p: eye.map(r2), n: p.arrowsShot });
+  }
+
+  /** Oku yer çekimiyle bir adım ilerlet: duvara ya da rakibe çarparsa true */
+  stepArrow(g) {
+    const v = g.sim.v;
+    v[1] -= ARROW.GRAVITY * GRENADE.STEP;
+    const speed = Math.hypot(v[0], v[1], v[2]);
+    if (speed < 1e-6) return true;
+    const len = speed * GRENADE.STEP;
+    const dir = [v[0] / speed, v[1] / speed, v[2] / speed];
+    const targets = [];
+    for (const o of this.players.values()) {
+      if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching });
+    }
+    targets.push(...this.decoyTargets(g.by));
+    const hit = castShot(g.sim.p, dir, this.solidsAt(), targets, len);
+    if (hit.distance < len) {
+      const back = Math.min(0.02, hit.distance);
+      g.sim.p = [hit.point[0] - dir[0] * back, hit.point[1] - dir[1] * back, hit.point[2] - dir[2] * back];
+      g.direct = hit.player;
+      g.head = hit.head;
+      g.leg = hit.leg;
+      return true;
+    }
+    for (let i = 0; i < 3; i++) g.sim.p[i] += v[i] * GRENADE.STEP;
+    return g.sim.p[1] < this.map.bounds.minY;
+  }
+
+  /** Ok bir yere çarptı (ya da süresi doldu): herkese bildir, vurduysa hasar / süreli hasar */
+  arrowHit(g, now) {
+    const at = g.sim.p.map(r3);
+    const v = g.direct;
+    this.emit(MSG.BOOM, { g: g.g, t: 'bow', p: at, a: g.a, hit: v ? 1 : 0 });
+    if (!v || this.state !== 'playing' || !this.players.has(g.by.id)) return;
+    const type = ARROW.TYPES[g.a];
+    const A = ARROW[type];
+    if (v.isDecoy) return this.applyDamage(g.by, v, false, at.map(r2), now, ARROW.normal.DAMAGE, 'bow', g.from);
+    if (type === 'normal') {
+      // Gövde 25, kafa 100 (tek atış)
+      return this.applyDamage(g.by, v, !!g.head, at.map(r2), now, g.head ? A.HEAD_DAMAGE : A.DAMAGE, 'bow', g.from);
+    }
+    // Alevli / zehirli: kafaya isabette anında 50, süreli hasar her durumda başlar
+    if (g.head) this.applyDamage(g.by, v, true, at.map(r2), now, A.HEAD_DAMAGE, 'bow', g.from);
+    if (v.alive) this.addDot(g.by, v, type, now);
+  }
+
+  /**
+   * Alevli / zehirli ok: kurbana bir süreli hasar ekler. Her ok kendi sayacını taşır (TICKS vuruş, TICK ms arayla,
+   * ilki hemen) ve bitince düşer; aynı anda birkaç ok varsa vuruşları toplanır.
+   */
+  addDot(attacker, victim, type, now) {
+    if (!victim.alive || now < victim.protectedUntil) return;
+    const A = ARROW[type];
+    victim.dots.push({ type, by: attacker, dmg: A.DOT, left: A.TICKS, next: now });
+    this.tickDots(victim, now);
+  }
+
+  /** Kurbanın vakti gelen süreli hasar vuruşlarını sırayla uygula (en erken vakitli önce) */
+  tickDots(v, now) {
+    while (v.alive && v.dots.length && this.state === 'playing') {
+      let e = null;
+      for (const d of v.dots) if (d.next <= now && (!e || d.next < e.next)) e = d;
+      if (!e) break;
+      e.next += ARROW[e.type].TICK;
+      if (--e.left <= 0) v.dots.splice(v.dots.indexOf(e), 1);
+      if (!this.players.has(e.by.id)) continue; // atan odadan çıktıysa hasar yok
+      this.applyDamage(e.by, v, false, null, now, e.dmg, e.type === 'fire' ? 'arrow_fire' : 'arrow_poison', v.pos);
+    }
+    if (!v.alive) v.dots.length = 0;
+  }
+
+  updateDots(now) {
+    for (const v of this.players.values()) {
+      if (!v.dots.length) continue;
+      this.tickDots(v, now);
+      if (this.state === 'ended') return;
+    }
+  }
+
   onThrow(id, d) {
     const p = this.players.get(id);
     if (!p || !p.alive || p.frozen || this.state !== 'playing' || !d || !isVec(d.d)) return;
@@ -954,7 +1063,7 @@ export class Room {
   /** Silah seçimi: doğduktan sonra BUY_TIME içinde ve ateş etmeden hemen, yoksa sonraki doğuşta uygulanır */
   onSetLoadout(id, d) {
     const p = this.players.get(id);
-    if (!p || !d || this.gun) return;
+    if (!p || !d || this.gun || this.map.arsenal) return;
     p.loadout = { ...cleanLoadout(d), ...(this.map.forceLoadout ?? {}) };
     const now = Date.now();
     const canNow = p.alive && this.inMatch && !p.fired && (this.state === 'countdown' || now - p.spawnedAt < BUY_TIME);
@@ -984,6 +1093,17 @@ export class Room {
       const target = Math.floor((now - g.born) / 1000 / GRENADE.STEP);
       const w = WEAPONS[g.t];
       let impact = false;
+      if (w.kind === 'bow') {
+        while (g.steps < target && !impact) {
+          impact = this.stepArrow(g);
+          g.steps++;
+        }
+        if (!impact && now - g.born < ARROW.LIFETIME) continue;
+        this.grenades.splice(i, 1);
+        this.arrowHit(g, now);
+        if (this.state === 'ended') return;
+        continue;
+      }
       // Mayın ve kopya hareketli trene takılmaz (üstünde asılı kalmasın)
       const solids = g.t === 'mine' || g.t === 'decoy' ? this.solids : this.solidsAt(now);
       while (g.steps < target && !impact) {
@@ -1125,6 +1245,7 @@ export class Room {
     if (!killed) return;
 
     victim.alive = false;
+    victim.dots.length = 0;
     victim.deaths++;
     victim.respawnAt = now + PLAYER.RESPAWN_TIME;
     victim.frozenUntil = 0;
@@ -1164,6 +1285,11 @@ export class Room {
       if (attacker.alive) attacker.streak++;
       if (this.mode === 'ffa') this.killReward(attacker, weapon);
       if (this.gun) this.gunKill(attacker, victim, weapon);
+      // Yay haritası: öldüren her ok türünden ARROW.KILL_BONUS kazanır
+      if (attacker.arrows && attacker.alive) {
+        attacker.arrows = attacker.arrows.map((n) => n + ARROW.KILL_BONUS);
+        attacker.socket.emit(MSG.ARROWS, { a: attacker.arrows, kill: 1 });
+      }
     }
     // Takım Savaşı: takım puanı = öldürme +3, asist +1, ölüm -1, arkadaş öldürme -3 (Bayrak Kap'ta puan sadece bayrakla gelir)
     if (this.killRace) {
@@ -1252,6 +1378,7 @@ export class Room {
   }
 
   loadoutFor(p) {
+    if (p.arsenal) return { ...p.loadout, only: p.arsenal };
     return p.gunSet ? { ...p.loadout, only: p.gunSet } : p.loadout;
   }
 
@@ -1279,6 +1406,7 @@ export class Room {
   killReward(p, weapon) {
     if (!p.alive) return;
     p.hp = Math.min(PLAYER.MAX_HP, p.hp + FFA.KILL_HP);
+    if (p.arsenal) return p.socket.emit(MSG.REWARD, { hp: p.hp, kill: 1, arrows: 1 }); // oklar ayrıca (ARROWS)
     const w = WEAPONS[weapon]?.kind === 'gun' && p.owns(weapon) ? weapon : p.loadout.primary;
     const mag = WEAPONS[w].MAG_SIZE;
     p.reserve[w] = Math.min(mag * FFA.MAX_MAGS, (p.reserve[w] ?? 0) + mag * FFA.KILL_MAGS);
@@ -1295,7 +1423,7 @@ export class Room {
   // ---------------- Mermi kutuları ----------------
 
   dropAmmo(victim, now) {
-    if (this.gun) return;
+    if (this.gun || this.map.arsenal) return;
     if (this.map.train && onTrain(this.map.train, victim.pos, now)) return; // trende kutu havada kalırdı
     if (this.onPlatform(victim.pos, now)) return; // asansör / araba / drone üstünde de
     if (victim.pos[1] < this.map.bounds.minY + 1) return;
@@ -1498,6 +1626,7 @@ export class Room {
     if (this.state === 'playing' && this.map.water) this.updateWater(now);
 
     this.updateGrenades(now);
+    if (this.state === 'playing') this.updateDots(now);
     if (this.state !== 'ended') this.updateClouds(now);
     if (this.state !== 'ended') this.updateFlags(now);
     if (this.state === 'ended') return; // bomba maçı bitirmiş olabilir
@@ -1512,7 +1641,7 @@ export class Room {
       f: this.flags ? this.flagSnapshot() : undefined,
       p: [...this.players.values()].map((p) => [
         p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2]), r3(p.yaw), r3(p.pitch),
-        p.hp, p.alive ? 1 : 0, p.flags | (p.alive && now < p.protectedUntil ? FLAG.PROTECTED : 0) | (p.alive && p.frozen ? FLAG.FROZEN : 0), p.rtt, p.kills, p.deaths, WEAPON_ORDER.indexOf(p.weapon), p.assists, p.revenges, p.level,
+        p.hp, p.alive ? 1 : 0, p.flags | (p.alive && now < p.protectedUntil ? FLAG.PROTECTED : 0) | (p.alive && p.frozen ? FLAG.FROZEN : 0) | (p.alive && p.burning ? FLAG.BURNING : 0) | (p.alive && p.poisoned ? FLAG.POISONED : 0), p.rtt, p.kills, p.deaths, WEAPON_ORDER.indexOf(p.weapon), p.assists, p.revenges, p.level,
       ]),
     });
   }

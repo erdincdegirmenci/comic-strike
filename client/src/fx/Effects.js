@@ -579,6 +579,56 @@ export class Effects {
     });
   }
 
+  /** Uçan okun izi: alevli okta alev, zehirli okta yeşil duman, normal okta hafif toz */
+  arrowTrail(pos, type) {
+    if (type === 1) {
+      this.sprite(fireTexture(), pos, 0.42, 0.42, 0.35, { grow: 1.2, order: 9, vel: new THREE.Vector3(0, 0.6, 0) });
+      if (Math.random() < 0.5) this.sprite(puffTexture(), pos, 0.3, 0.3, 0.6, { grow: 1.8, color: '#5b4a3f', order: 9 });
+    } else if (type === 2) {
+      this.sprite(puffTexture(), pos, 0.38, 0.38, 0.9, {
+        grow: 2.2, color: Math.random() < 0.5 ? '#7cd23a' : '#a6e36b', order: 9, vel: new THREE.Vector3(0, 0.25, 0),
+      });
+    } else if (Math.random() < 0.35) this.sprite(puffTexture(), pos, 0.12, 0.12, 0.25, { grow: 1.5, color: '#efe6d2', order: 9 });
+  }
+
+  /** Okun çarptığı yerde küçük efekt (tür rengiyle) */
+  arrowImpact(pos, type) {
+    if (type === 1) {
+      for (let i = 0; i < 5; i++) {
+        _p.set(pos.x + (Math.random() - 0.5) * 0.5, pos.y + Math.random() * 0.5, pos.z + (Math.random() - 0.5) * 0.5);
+        this.sprite(fireTexture(), _p, 0.6, 0.6, 0.5, { grow: 1.4, vel: new THREE.Vector3(0, 1.2, 0), order: 9 });
+      }
+    } else if (type === 2) {
+      for (let i = 0; i < 6; i++) {
+        _p.set(pos.x + (Math.random() - 0.5) * 0.6, pos.y + Math.random() * 0.4, pos.z + (Math.random() - 0.5) * 0.6);
+        this.sprite(puffTexture(), _p, 0.6, 0.6, 1.1, { grow: 1.8, color: '#7cd23a', vel: new THREE.Vector3(0, 0.5, 0), order: 9 });
+      }
+    } else this.sprite(starTexture(), pos, 0.3, 0.3, 0.12, { grow: 1.5 });
+  }
+
+  /** Yanan / zehirlenen oyuncunun üstünde parçacık (kare başına değil, ara ara çağrılır) */
+  statusFx(pos, burning, poisoned) {
+    if (burning) {
+      _p.set(pos.x + (Math.random() - 0.5) * 0.5, pos.y + 0.3 + Math.random() * 1.3, pos.z + (Math.random() - 0.5) * 0.5);
+      this.sprite(fireTexture(), _p, 0.45, 0.45, 0.45, { grow: 1, vel: new THREE.Vector3(0, 1.4, 0), order: 9 });
+    }
+    if (poisoned) {
+      _p.set(pos.x + (Math.random() - 0.5) * 0.6, pos.y + 0.4 + Math.random() * 1.2, pos.z + (Math.random() - 0.5) * 0.6);
+      this.sprite(puffTexture(), _p, 0.4, 0.4, 0.9, { grow: 1.6, color: '#8fdc4a', vel: new THREE.Vector3(0, 0.45, 0), order: 9 });
+    }
+  }
+
+  /** Büyük, uzun süre kalan ve duvar arkasından da görünen yazı ("YA HAK!" narası) */
+  bigWord(pos, text, color = '#c4493d', scale = 1) {
+    this.sprite(wordTexture(text, color), pos, 4.6 * scale, 2.3 * scale, 2.4, {
+      depthTest: false,
+      rot: (Math.random() - 0.5) * 0.25,
+      vel: new THREE.Vector3(0, 0.5, 0),
+      order: 22,
+      pop: true,
+    });
+  }
+
   word(pos, text, color = '#c4493d') {
     this.sprite(wordTexture(text, color), pos, 2.4, 1.2, 0.9, {
       depthTest: false,

@@ -5,6 +5,7 @@ import { CITY_ARENA } from "./map.js";
 import { addTunnel, carve, tunnelExits } from "./tunnel.js";
 import { sniperDuel, spaceStation } from "./funmaps.js";
 import { officeMap } from "./office.js";
+import { archeryMap } from "./archery.js";
 import { toyRoom } from "./toyroom.js";
 import { neoFactory } from "./neoist.js";
 
@@ -1283,6 +1284,7 @@ export const MAPS = {
   office: officeMap(builder), // gerçek bir ofisten esinli açık ofis (shared/office.js)
   giant: toyRoom(builder), // sadece Herkes Tek (shared/toyroom.js)
   neoist: neoFactory(builder), // bilim kurgu: robot fabrikası + neon şehir (shared/neoist.js, düzenekler shared/gadgets.js)
+  archery: archeryMap(builder), // sadece yay + bıçak: kuleler, dere, okçu kampı (shared/archery.js)
 };
 export const MAP_IDS = Object.keys(MAPS);
 export const DEFAULT_MAP = "city";

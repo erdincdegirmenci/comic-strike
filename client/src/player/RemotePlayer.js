@@ -178,10 +178,31 @@ export class RemotePlayer {
     const bazooka = simple(0.95, '#5c6b3a', -1.17, -0.04, 0.14);
     const flamer = simple(0.6, '#c4493d', -0.82, -0.12, 0.12);
     const freezer = simple(0.6, '#7fd3f5', -0.82, -0.12, 0.12);
+    // Yay: dikey, kavisli ahşap kollar ve ip
+    const bow = holder(-0.55);
+    for (const sgn of [1, -1]) {
+      for (let i = 0; i < 4; i++) {
+        const t0 = i / 4;
+        const t1 = (i + 1) / 4;
+        const y0 = sgn * (0.06 + t0 * 0.42);
+        const y1 = sgn * (0.06 + t1 * 0.42);
+        const z0 = -0.5 + t0 * t0 * 0.16;
+        const z1 = -0.5 + t1 * t1 * 0.16;
+        const seg = part(new THREE.BoxGeometry(0.04, Math.hypot(y1 - y0, z1 - z0) + 0.01, 0.035), '#7a4b2a', 0.012);
+        seg.position.set(0.02, -0.08 + (y0 + y1) / 2, (z0 + z1) / 2);
+        seg.rotation.x = Math.atan2(z1 - z0, Math.abs(y1 - y0)) * sgn;
+        bow.add(seg);
+      }
+    }
+    const grip = part(new THREE.BoxGeometry(0.05, 0.14, 0.06), '#5b3a22', 0.012);
+    grip.position.set(0.02, -0.08, -0.5);
+    const bowString = part(new THREE.BoxGeometry(0.008, 0.96, 0.008), '#efe6d2', 0.004);
+    bowString.position.set(0.02, -0.08, -0.34);
+    bow.add(grip, bowString);
     this.guns = {
       flamer, freezer, flash: nade, frost: nade, decoy: nade,
       rifle, awp, knife, he: nade, smoke: nade, poison: nade, mine: nade, molotov: nade,
-      carbine, smg, lmg, popper, cannon, revolver, shotgun, bazooka,
+      carbine, smg, lmg, popper, cannon, revolver, shotgun, bazooka, bow,
     };
     rifle.visible = true;
     this.gunTip = rifle.tip;
@@ -351,6 +372,7 @@ export class RemotePlayer {
     for (const leg of this.legs) leg.scale.y = legScale;
     this.tag.position.y = 2.1 - 0.46 * this.crouch;
 
+    this.flags = b.flags; // yanma / zehir gibi durum efektleri için (Game okur)
     this.ice.visible = (b.flags & FLAG.FROZEN) !== 0;
     this.ice.scale.y = 1 - 0.24 * this.crouch;
     this.ice.position.y = 0.93 * this.ice.scale.y;

@@ -40,6 +40,7 @@ const THEMES = {
   scrap: { top: '#c08a64', kind: 'cranes', colors: ['#8f7a6a', '#a6805c', '#77716b'] },
   station: { top: '#14163a', kind: 'stars', colors: ['#f4f1de', '#ffd23f', '#a8dadc'] },
   neoist: { top: '#231d52', kind: 'buildings', colors: ['#4c4566', '#5d567a', '#3f3a5a', '#6d6488'], windows: ['#e3609e', '#3fc4ac', '#f2c14e', '#e8ddb8'] },
+  archery: { top: '#e7a15c', kind: 'mountains', colors: ['#b98a5a', '#a67b52', '#c79b66', '#8f6d4a'] },
   other: { top: '#5f93c4', kind: 'mountains', colors: ['#93a68a', '#a9b79b', '#7f9482'] },
 };
 
