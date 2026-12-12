@@ -1,8 +1,10 @@
-import { TEAM_INFO, WEAPONS, SLOT_OF_CAT, FLAG_STATE, TEAMS, MODES, isSolo } from '@comic-strike/shared/constants.js';
+import { TEAM_INFO, WEAPONS, SLOT_OF_CAT, FLAG_STATE, TEAMS, MODES, isSolo, ARROW } from '@comic-strike/shared/constants.js';
 
 // Silah resmi yoksa (düşme vb.) gösterilecek metin
 const KF_TEXT = {
   fall: '⤓ DÜŞTÜ', water: '≈ BOĞULDU',
+  // Yay: süreli hasarla gelen öldürme
+  arrow_fire: '🔥 ALEVLİ OK', arrow_poison: '☠ ZEHİRLİ OK',
   // NEO-İST Fabrika düzenekleri
   laser: '⚡ LAZER', arm: '✊ ROBOT KOL', mech: '👣 DEV MECH', turret: '◎ TARET', robot: '⚙ ROBOT',
 };
@@ -79,7 +81,7 @@ export class HUD {
       const dry = gun && count <= 0 && !(reserve > 0);
       $('weapon-name').textContent = def.NAME;
       $('ammo-val').textContent = count === null ? '∞' : count;
-      $('ammo-max').textContent = gun ? `/ ${reserve ?? 0}` : def.kind === 'grenade' ? 'ADET' : '';
+      $('ammo-max').textContent = gun ? `/ ${reserve ?? 0}` : def.kind === 'grenade' ? 'ADET' : def.kind === 'bow' ? 'OK' : '';
       $('ammo').classList.toggle('low', gun && count <= Math.max(1, Math.floor(def.MAG_SIZE / 6)));
       $('ammo').classList.toggle('dry', dry);
       $('reload-msg').classList.toggle('hidden', !reloading);
@@ -94,6 +96,32 @@ export class HUD {
       $('stamina').classList.toggle('hidden', v === null);
       $('stamina').classList.toggle('tired', !!tired);
       if (v !== null) $('stam-bar').style.width = `${v * 100}%`;
+    });
+  }
+
+  /** Yay: ok türleri listesi (arrows: [normal, alevli, zehirli] sayıları, type: seçili). null: gizle */
+  setArrows(arrows, type) {
+    this.set('arrows', arrows ? `${arrows.join()}|${type}` : null, () => {
+      const box = $('arrows');
+      box.classList.toggle('hidden', !arrows);
+      if (!arrows) return;
+      box.replaceChildren();
+      ARROW.TYPES.forEach((tp, i) => {
+        const row = el('div', `arw${i === type ? ' active' : ''}${arrows[i] > 0 ? '' : ' empty'}`);
+        const dot = el('i', '');
+        dot.style.background = ARROW[tp].color;
+        row.append(dot, el('span', '', ARROW[tp].NAME), el('b', '', String(arrows[i])));
+        box.append(row);
+      });
+      box.append(el('div', 'hint', 'SOL TIK BASILI: GER · BIRAK: AT · E: OK DEĞİŞTİR'));
+    });
+  }
+
+  /** Yanma (alevli ok) ekran kenarı */
+  setBurning(on) {
+    this.set('burn', on, () => {
+      $('burn-veil').style.opacity = on ? 1 : 0;
+      $('burn-veil').classList.toggle('on', on);
     });
   }
 

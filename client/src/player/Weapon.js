@@ -4,6 +4,7 @@ import {
   TEAM_INFO,
   DEFAULT_LOADOUT,
   SLOT_OF_CAT,
+  ARROW,
 } from "@comic-strike/shared/constants.js";
 import { part, toon } from "../fx/Toon.js";
 import { starTexture } from "../fx/Effects.js";
@@ -74,6 +75,7 @@ export class Weapon {
     this.buildGrenade("flash", "#e9ecef");
     this.buildGrenade("frost", "#7fd3f5");
     this.buildGrenade("decoy", "#f4a261");
+    this.buildBow();
     this.computeAdsHeights();
     this.hand = 1; // 1 sağ el, -1 sol el
 
@@ -99,6 +101,9 @@ export class Weapon {
     this.heavy = false;
     this.throwT = 0;
     this.charge = 0; // bomba basılı tutma (0..1): kol geriye çekilir
+    this.arrows = [0, 0, 0]; // yay: [normal, alevli, zehirli] ok sayısı
+    this.arrowType = 0; // seçili ok türü (E ile değişir)
+    this.draw = 0; // yay gerginliği 0..1 (Game ayarlar)
     this.scope = 0; // 0 kapalı, 1-2 dürbün seviyesi
     this.resumeScope = 0;
     this.bobT = 0;
@@ -261,6 +266,96 @@ export class Weapon {
       m.add(B(0.1, 0.1, 0.26), TEAM_INFO.red.color, 0.02, -0.06, 0.25, 0.2),
     );
     m.group.position.set(-0.03, 0.07, 0);
+  }
+
+  /**
+   * Yay: ahşap gövde (kabza + kavisli kollar), ip, yaya takılı ok (ucu türüne göre renkli), iki el.
+   * İp ve ok, gerginliğe (draw) göre update()'te geriye çekilir.
+   */
+  buildBow() {
+    const m = this.model("bow");
+    const WOOD = "#7a4b2a";
+    m.add(B(0.036, 0.17, 0.048), "#5b3a22", 0, 0, -0.3); // kabza
+    m.add(B(0.04, 0.07, 0.052), "#c9a46b", 0, -0.01, -0.3); // sargı
+    const tips = [];
+    for (const sgn of [1, -1]) {
+      for (let i = 0; i < 6; i++) {
+        const t0 = i / 6;
+        const t1 = (i + 1) / 6;
+        const y0 = sgn * (0.085 + t0 * 0.34);
+        const y1 = sgn * (0.085 + t1 * 0.34);
+        const z0 = -0.3 + t0 * t0 * 0.13;
+        const z1 = -0.3 + t1 * t1 * 0.13;
+        const len = Math.hypot(y1 - y0, z1 - z0);
+        m.add(B(0.03 - t0 * 0.012, len + 0.01, 0.026), WOOD, 0, (y0 + y1) / 2, (z0 + z1) / 2, Math.atan2(z1 - z0, Math.abs(y1 - y0)) * sgn);
+      }
+      tips.push(new THREE.Vector3(0, sgn * 0.425, -0.17));
+      m.add(B(0.022, 0.03, 0.022), "#2f2721", 0, sgn * 0.425, -0.17); // kol ucu
+    }
+    m.bowTips = tips;
+    // İp: iki ince parça (uçlardan çentik noktasına), her karede yeniden yerleştirilir
+    m.strings = [m.add(B(0.006, 0.006, 1), "#efe6d2", 0, 0, 0, 0, 0, 0, 0.002), m.add(B(0.006, 0.006, 1), "#efe6d2", 0, 0, 0, 0, 0, 0, 0.002)];
+    // Ok: gövde, tüyler, türe göre üç uç (biri görünür)
+    const arrow = new THREE.Group();
+    const shaft = part(new THREE.CylinderGeometry(0.006, 0.006, 0.72, 6), "#c9a46b", 0.002, "view");
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = -0.36;
+    arrow.add(shaft);
+    for (let k = 0; k < 3; k++) {
+      const f = part(B(0.002, 0.03, 0.09), k ? "#f6efdd" : "#b8473b", 0.001, "view");
+      f.position.set(0, 0, -0.06);
+      f.rotation.z = (k * Math.PI * 2) / 3;
+      f.translateY(0.015);
+      arrow.add(f);
+    }
+    m.heads = ARROW.TYPES.map((tp) => {
+      const h = part(new THREE.ConeGeometry(0.016, 0.06, 6), ARROW[tp].color, 0.002, "view");
+      h.rotation.x = -Math.PI / 2;
+      h.position.z = -0.75;
+      arrow.add(h);
+      return h;
+    });
+    // Alevli okun ucunda küçük alev
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTexture(), color: "#ff8a1c", transparent: true, depthWrite: false }));
+    flame.position.z = -0.77;
+    flame.scale.setScalar(0.07);
+    arrow.add(flame);
+    m.flame = flame;
+    m.arrow = arrow;
+    m.group.add(arrow);
+    // Eller: sol el kabzada, sağ el ipte (gerildikçe geri gelir)
+    m.add(B(0.07, 0.09, 0.07), SKIN, 0, -0.005, -0.3);
+    this.sleeves.push(m.add(B(0.09, 0.09, 0.3), TEAM_INFO.red.color, -0.02, -0.07, -0.13, 0.35));
+    m.pullHand = m.add(B(0.06, 0.06, 0.08), SKIN, 0, 0, -0.13);
+    m.pullSleeve = m.add(B(0.09, 0.09, 0.28), TEAM_INFO.red.color, 0.03, -0.05, 0.05, 0.2);
+    this.sleeves.push(m.pullSleeve);
+    m.group.position.set(-0.14, 0.06, 0);
+    m.group.scale.setScalar(0.62);
+    m.group.rotation.z = -0.3;
+    m.nockRest = -0.17;
+    m.nockPull = 0.32;
+    this.updateBow(m, 0, true);
+  }
+
+  /** Yay ipini, oku ve çeken eli gerginliğe göre yerleştir */
+  updateBow(m, draw, showArrow) {
+    const nz = m.nockRest + m.nockPull * draw;
+    const nock = new THREE.Vector3(0, 0, nz);
+    m.bowTips.forEach((tip, i) => {
+      const s = m.strings[i];
+      const d = nock.clone().sub(tip);
+      const len = d.length();
+      s.position.copy(tip).addScaledVector(d, 0.5);
+      s.scale.set(1, 1, len);
+      s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize());
+    });
+    m.arrow.position.set(0, 0, nz);
+    m.arrow.visible = showArrow;
+    m.pullHand.position.z = nz + 0.03;
+    m.pullSleeve.position.z = nz + 0.2;
+    m.heads.forEach((h, i) => (h.visible = i === this.arrowType));
+    m.flame.visible = this.arrowType === 1;
+    if (m.flame.visible) m.flame.scale.setScalar(0.06 + Math.random() * 0.03);
   }
 
   buildGrenade(id, color) {
@@ -695,6 +790,7 @@ export class Weapon {
 
   /** HUD için: elindeki silahın mermisi / bomba sayısı (bıçakta null) */
   get count() {
+    if (this.def.kind === "bow") return this.arrows[this.arrowType] ?? 0;
     if (this.def.kind === "gun") return this.ammo[this.current];
     if (this.def.kind === "grenade") return this.nades[this.current];
     return null;
@@ -706,8 +802,10 @@ export class Weapon {
   }
 
   /** Doğuşta / silah seçimi uygulanınca: sunucunun verdiği mermi ve bombalarla */
-  reset(ammo, nades, loadout, reserve) {
+  reset(ammo, nades, loadout, reserve, arrows) {
     if (loadout) this.loadout = { ...loadout };
+    if (arrows) this.arrows = [...arrows];
+    this.draw = 0;
     const l = this.loadout;
     // Silah Yarışı'nda sadece verilen silahlar vardır
     const [first, second] = l.only ? [l.only[0], l.only[1] ?? l.only[0]] : [l.primary, l.pistol];
@@ -792,6 +890,7 @@ export class Weapon {
     const d = this.def;
     if (d.kind === "gun") return this.ammo[this.current] > 0;
     if (d.kind === "grenade") return this.nades[this.current] > 0;
+    if (d.kind === "bow") return this.arrows[this.arrowType] > 0;
     return true;
   }
 
@@ -807,6 +906,12 @@ export class Weapon {
     if (d.kind === "melee") {
       this.swing = 1;
       this.heavy = heavy;
+      return;
+    }
+    if (d.kind === "bow") {
+      this.arrows[this.arrowType] = Math.max(0, this.arrows[this.arrowType] - 1);
+      this.kick = 0.5;
+      this.draw = 0;
       return;
     }
     this.ammo[this.current]--;
@@ -1001,6 +1106,14 @@ export class Weapon {
       this.root.rotation.x += P.rx * reloadDip;
       this.root.rotation.y += P.ry * h * reloadDip;
       this.root.rotation.z += P.rz * h * reloadDip;
+    }
+    if (this.current === "bow") {
+      // Yay: gerildikçe göz hizasına kalkar ve biraz daha yatar; ok yeniden takılana kadar görünmez
+      const dr = this.draw;
+      this.root.position.y += 0.05 * dr;
+      this.root.position.x -= 0.05 * dr * h;
+      this.root.rotation.z -= 0.12 * dr;
+      this.updateBow(m, dr, now >= this.nextFire - 120 && this.arrows[this.arrowType] > 0);
     }
     if (slap > 0) {
       // Şarjör oturunca silah yukarı sarsılır

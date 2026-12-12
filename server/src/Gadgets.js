@@ -134,6 +134,19 @@ export class GadgetSystem {
       }
     }
     if (!hit.player) {
+      // Pencere camı (shot: true): mermi çarpınca kırılır
+      for (const gl of g.glass ?? []) {
+        if (!gl.shot || this.brokenSet.has(gl.id)) continue;
+        const pt = hit.point;
+        const e = 0.08;
+        if (pt[0] >= gl.min[0] - e && pt[0] <= gl.max[0] + e && pt[1] >= gl.min[1] - e && pt[1] <= gl.max[1] + e && pt[2] >= gl.min[2] - e && pt[2] <= gl.max[2] + e) {
+          this.brokenSet.add(gl.id);
+          this.broken.set(gl.id, now + GLASS.RESPAWN);
+          this.room.emit(MSG.GADGET_FX, { k: 'glass', id: gl.id });
+          this.broadcast();
+          return true;
+        }
+      }
       for (const v of g.vending ?? []) {
         const min = v.min.map((c) => c - 0.08);
         const max = v.max.map((c) => c + 0.08);

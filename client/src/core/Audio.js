@@ -160,6 +160,35 @@ export class Sfx {
     [1, 1.26, 1.5].forEach((k, i) => this.tone({ type: 'square', from: base * k, gain: 0.13, decay: 0.16, delay: i * 0.09 }));
   }
 
+  /** Yay gerilirken ip gıcırtısı */
+  bowDraw(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'sawtooth', from: 120, to: 210, gain: 0.05 * volume, decay: 0.55 });
+    this.noiseBurst({ gain: 0.08 * volume, decay: 0.5, freq: 900, q: 6 });
+  }
+
+  /** Ok bırakıldı: ip "tınnn" + hışırtı (power: germe oranı) */
+  bowShot(volume = 1, power = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'triangle', from: 220 + power * 120, to: 90, gain: 0.35 * volume, decay: 0.22 });
+    this.noiseBurst({ gain: 0.35 * volume, decay: 0.18, freq: 2600, q: 1.2, delay: 0.01 });
+  }
+
+  /** Ok bir yere saplandı */
+  arrowHit(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.noiseBurst({ gain: 0.5 * volume, decay: 0.07, freq: 700, q: 1.5 });
+    this.tone({ type: 'square', from: 180, to: 70, gain: 0.15 * volume, decay: 0.09 });
+  }
+
+  /** "YA HAK!" narasının altındaki savaş davulu */
+  shout(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'sine', from: 110, to: 40, gain: 0.9 * volume, decay: 0.45 });
+    this.tone({ type: 'sine', from: 95, to: 38, gain: 0.7 * volume, decay: 0.4, delay: 0.18 });
+    this.noiseBurst({ gain: 0.3 * volume, decay: 0.3, freq: 400, q: 0.6 });
+  }
+
   knife(volume = 1) {
     if (!this.ready || volume <= 0.01) return;
     this.noiseBurst({ gain: 0.35 * volume, decay: 0.12, freq: 3200, q: 1.5 });

@@ -147,6 +147,28 @@ body.pointer-locked .fs-btn { display: none; }
   background: radial-gradient(ellipse at center, rgba(124, 181, 24, 0.15) 30%, rgba(80, 140, 10, 0.75) 100%);
   transition: opacity 0.25s;
 }
+/* Alevli okla yanarken turuncu, titreyen kenar */
+#burn-veil {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(255, 140, 30, 0) 40%, rgba(230, 80, 10, 0.7) 100%);
+  transition: opacity 0.25s;
+}
+#burn-veil.on { animation: burnflick 0.35s ease-in-out infinite alternate; }
+@keyframes burnflick { from { filter: brightness(0.85); } to { filter: brightness(1.2); } }
+/* Yay: ok türleri (E ile değişir) */
+#arrows {
+  position: absolute; right: 190px; bottom: 22px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end;
+  transform: rotate(1.5deg);
+}
+#arrows .arw {
+  display: flex; align-items: center; gap: 8px; padding: 2px 10px; font-size: 18px; background: var(--paper);
+  border: 3px solid var(--ink); border-radius: 6px; opacity: 0.7;
+}
+#arrows .arw i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); display: inline-block; }
+#arrows .arw b { min-width: 30px; text-align: right; font-size: 20px; }
+#arrows .arw.active { background: var(--yellow); opacity: 1; transform: translateX(-8px) rotate(-1deg); }
+#arrows .arw.empty { opacity: 0.35; text-decoration: line-through; }
+#arrows .hint { font-size: 13px; color: var(--paper); -webkit-text-stroke: 0.6px var(--ink); letter-spacing: 1px; }
 #health.low #hp-val { color: var(--red); animation: blink 0.6s steps(2) infinite; }
 #ammo { right: 22px; transform: rotate(1.5deg); flex-direction: column; align-items: flex-end; gap: 0; }
 #ammo-val { font-size: 52px; line-height: 1; }
@@ -406,6 +428,7 @@ body.pointer-locked .fs-btn { display: none; }
 .map-card.map-city { background: linear-gradient(180deg, #8ecae6 50%, #565b69 50%); }
 .map-card.map-pool { background: linear-gradient(180deg, #8ecae6 45%, #4cc9f0 45%, #4cc9f0 75%, #f1e3c8 75%); }
 .map-card.map-frost { background: linear-gradient(180deg, #cfe8f3 50%, #a8dadc 50%, #f1faee 80%); }
+.map-card.map-archery { background: linear-gradient(180deg, #f0c987 45%, #e07a2f 45%, #e07a2f 55%, #a3b56c 55%, #a3b56c 78%, #5fa8c9 78%, #5fa8c9 86%, #a3b56c 86%); }
 .map-card.active { opacity: 1; box-shadow: 4px 4px 0 var(--ink); transform: rotate(-1.5deg); }
 .map-card:disabled { cursor: default; }
 .map-card:disabled:not(.active) { opacity: 0.35; }
@@ -667,3 +690,4 @@ body.pointer-locked .fs-btn { display: none; }
 #hook.wait { opacity: 0.55; }
 #respawn-cam { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; color: #555; }
 #respawn-cam:empty { display: none; }
+#pause-note { max-width: 420px; margin: 0 auto 10px; line-height: 1.35; color: var(--red); }

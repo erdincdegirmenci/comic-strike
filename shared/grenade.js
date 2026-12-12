@@ -1,6 +1,6 @@
 // Bomba fiziği — istemci ve sunucu aynı kodu, aynı sabit adımla çalıştırır.
 // Böylece sunucu yalnızca başlangıç konumu/hızını yollar, herkes aynı yörüngeyi çizer.
-import { GRENADE } from './constants.js';
+import { GRENADE, ARROW, WEAPONS } from './constants.js';
 
 const R = GRENADE.RADIUS;
 
@@ -144,4 +144,52 @@ export function simulateGrenade(o, v, ms, solids) {
   const steps = Math.floor(ms / 1000 / GRENADE.STEP);
   for (let i = 0; i < steps; i++) stepGrenade(g, solids);
   return g;
+}
+
+// ---------------- Yay okları ----------------
+
+/** Haritada tam gerilmiş okun hızı (m/s): düz zeminde en uzun menzil = köşegen × ARROW.RANGE_K (45°'de R = v²/g) */
+export function bowSpeed(map) {
+  const b = map.bounds;
+  const longest = Math.hypot(b.x * 2, b.z * 2);
+  return Math.sqrt(longest * ARROW.RANGE_K * ARROW.GRAVITY);
+}
+
+/** Germe oranından (0..1) okun güç çarpanı (en az MIN_POWER) */
+export function bowPower(draw) {
+  const d = Math.max(0, Math.min(1, Number(draw) || 0));
+  const min = WEAPONS.bow.MIN_POWER;
+  return min + (1 - min) * d;
+}
+
+/** Atış yönü (normalize) ve germe oranından okun başlangıç hızı */
+export function arrowVelocity(dir, draw, map) {
+  const s = bowSpeed(map) * bowPower(draw);
+  return [dir[0] * s, dir[1] * s, dir[2] * s];
+}
+
+/**
+ * Ok: yer çekimli tek sabit adım. Duvara çarparsa çarptığı noktada durur (v sıfırlanır, g.dir son uçuş yönü)
+ * ve true döner. (Oyunculara çarpmayı sunucu ayrıca kontrol eder; istemci sadece görüntü için kullanır.)
+ */
+export function stepArrow(g, solids) {
+  const dt = GRENADE.STEP;
+  g.v[1] -= ARROW.GRAVITY * dt;
+  const speed = Math.hypot(g.v[0], g.v[1], g.v[2]);
+  if (speed < 1e-6) return false;
+  const d = [g.v[0] / speed, g.v[1] / speed, g.v[2] / speed];
+  const len = speed * dt;
+  let best = len;
+  for (const b of solids) {
+    const t = rayBox(g.p, d, b.min, b.max, best);
+    if (t >= 0 && t < best) best = t;
+  }
+  const go = best < len ? Math.max(0, best - 0.02) : len;
+  for (let i = 0; i < 3; i++) g.p[i] += d[i] * go;
+  if (best < len) {
+    g.dir = d;
+    g.v = [0, 0, 0];
+    return true;
+  }
+  return false;
 }

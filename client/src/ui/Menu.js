@@ -580,18 +580,23 @@ export class Menu {
       // Silah Yarışı'nda silahı seviye belirler: seçim düğmesi gizlenir
       document
         .querySelector('#screen-pause [data-action="loadout"]')
-        ?.classList.toggle('hidden', info.mode === 'gun');
+        ?.classList.toggle('hidden', info.mode === 'gun' || !!MAPS[info.map]?.arsenal);
       $('pause-title').textContent = 'GET READY!';
       $('btn-resume').textContent = 'CLICK TO FIGHT';
       // Maç başında önce silah seçimi (silahı sabit haritalarda — sadece AWP — seçim ekranı açılmaz)
       this.net.emit(MSG.SET_LOADOUT, this.settings.loadout);
       const force = MAPS[info.map]?.forceLoadout;
-      this.forceNote = force?.primary ? `Bu haritada ana silah her zaman ${WEAPONS[force.primary].NAME}.` : '';
-      if (force || info.mode === 'gun') {
+      const arsenal = MAPS[info.map]?.arsenal;
+      this.forceNote = arsenal
+        ? `Bu haritada sadece ${arsenal.map((w) => WEAPONS[w].NAME).join(' + ')} var, bomba yok. Sol tık basılı: yayı ger · Bırak: oku at · Sağ tık: iptal · E: ok değiştir.`
+        : force?.primary ? `Bu haritada ana silah her zaman ${WEAPONS[force.primary].NAME}.` : '';
+      if (force || arsenal || info.mode === 'gun') {
         this.show('pause');
         this.input.unlock();
       } else this.openLoadout();
       if (this.forceNote) this.msg('loadout-msg', this.forceNote, false);
+      $('pause-note').textContent = arsenal ? this.forceNote : '';
+      $('pause-note').classList.toggle('hidden', !arsenal);
       document.body.classList.remove('in-menu');
     });
 

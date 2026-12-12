@@ -73,7 +73,7 @@ export const HITBOX = {
 export const DAMAGE_ZONE = { LEG: 0.7 };
 
 // Girdi bayrakları (input.f ve snapshot flags)
-export const FLAG = { MOVING: 1, RUNNING: 2, AIR: 4, CROUCH: 8, SCOPED: 16, PROTECTED: 32, FROZEN: 64 };
+export const FLAG = { MOVING: 1, RUNNING: 2, AIR: 4, CROUCH: 8, SCOPED: 16, PROTECTED: 32, FROZEN: 64, BURNING: 128, POISONED: 256 };
 
 // Düşme hasarı: yere bu hızdan (m/s) hızlı çarparsan az miktarda can gider.
 // ~3 m'den yüksek düşüşler: ev çatısından ~5, apartman çatısından ~9-10 can.
@@ -259,13 +259,40 @@ WEAPONS.decoy = {
   SPREAD_BASE: 0, SPREAD_MOVE: 0, SPREAD_RUN: 0, SPREAD_AIR: 0, RECOIL: 0,
 };
 
+// ---- Yay ve oklar ----
+// Yay HİÇBİR silah seçim listesinde yok: sadece cephaneliği (map.arsenal) yay içeren haritada elde olur.
+// Sol tık basılı: yay gerilir (DRAW_TIME'da tam gerilir), bırakınca ok atılır · sağ tık: germeyi iptal · E: ok türü.
+// Ok yer çekimiyle eğik gider; tam gerilmiş okun düz zemindeki en uzun menzili haritanın en uzun
+// mesafesinin (köşegen) ARROW.RANGE_K'sı kadardır (bkz. shared/grenade.js bowSpeed).
+WEAPONS.bow = {
+  id: 'bow', cat: 'primary', NAME: 'YAY', kind: 'bow', DESC: 'Gerdikçe uzağa giden ok: normal, alevli, zehirli',
+  DAMAGE: 25, HEADSHOT_MULT: 1, FIRE_INTERVAL: 650, DRAW_TIME: 1100, MIN_POWER: 0.15, RANGE: 200,
+  SPREAD_BASE: 0, SPREAD_MOVE: 0, SPREAD_RUN: 0, SPREAD_AIR: 0, RECOIL: 0,
+  AUTO: false, SPEED_MULT: 1, DRAW_SLOW: 0.45, MAG_SIZE: 0,
+};
+// Ok türleri. normal: gövdeye DAMAGE, kafaya HEAD_DAMAGE (100 = tek atış). fire / poison: gövdeye çarpınca anlık hasar
+// yok, kafaya HEAD_DAMAGE (50) anında; her iki durumda TICKS kez, TICK ms arayla DOT hasar (ilk vuruş çarptığı an).
+// Her ok kendi sayacını taşır: art arda gelen oklar üst üste biner (2 alevli ok → saniyede 20).
+export const ARROW = {
+  TYPES: ['normal', 'fire', 'poison'],
+  normal: { NAME: 'NORMAL OK', COUNT: 20, DAMAGE: 25, HEAD_DAMAGE: 100, color: '#d9d9d9' },
+  fire: { NAME: 'ALEVLİ OK', COUNT: 20, HEAD_DAMAGE: 50, DOT: 10, TICKS: 5, TICK: 1000, color: '#ff7b1c' }, // 5 sn × 10 = 50
+  poison: { NAME: 'ZEHİRLİ OK', COUNT: 20, HEAD_DAMAGE: 50, DOT: 5, TICKS: 10, TICK: 1000, color: '#7cd23a' }, // 10 sn × 5 = 50
+  KILL_BONUS: 10, // rakip öldürünce her ok türünden bu kadar
+  SHOUT_EVERY: 10, // her 10. okta "YA HAK!" narası (yerin belli olur)
+  GRAVITY: 20,
+  RANGE_K: 0.8,
+  LIFETIME: 9000, // havada en fazla bu kadar uçar
+  STICK: 12000, // duvara saplanan ok bu kadar görünür kalır
+};
+
 WEAPONS.awp.KICK = 1.6;
 WEAPONS.cannon.KICK = 1.8;
 
 // Snapshot'ta silah sırası (indeks). Yeni silahlar sona eklenir.
-export const WEAPON_ORDER = ['rifle', 'awp', 'knife', 'he', 'smoke', 'carbine', 'smg', 'lmg', 'popper', 'cannon', 'poison', 'mine', 'revolver', 'shotgun', 'bazooka', 'molotov', 'flamer', 'freezer', 'flash', 'frost', 'decoy'];
+export const WEAPON_ORDER = ['rifle', 'awp', 'knife', 'he', 'smoke', 'carbine', 'smg', 'lmg', 'popper', 'cannon', 'poison', 'mine', 'revolver', 'shotgun', 'bazooka', 'molotov', 'flamer', 'freezer', 'flash', 'frost', 'decoy', 'bow'];
 
-// Seçilebilir silahlar
+// Seçilebilir silahlar (yay burada YOK: sadece yay haritasında)
 export const LOADOUT_OPTIONS = {
   primary: ['rifle', 'carbine', 'smg', 'lmg', 'shotgun', 'bazooka', 'awp', 'flamer', 'freezer'],
   pistol: ['cannon', 'popper', 'revolver'],
