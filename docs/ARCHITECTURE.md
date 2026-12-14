@@ -50,6 +50,9 @@
 | `server/src/RoomManager.js` | Oda oluşturma/katılma, olay yönlendirme |
 | `server/src/Room.js` | Lobi, maç durumu, girdi doğrulama, hasar, skor, snapshot |
 | `server/src/HitScan.js` | Işın-kutu / ışın-küre testleri |
+| `shared/chaos.js` | CHAOS INDUSTRIAL ARENA: 6 bölge, eşya noktaları (`pickups`), variller (`barrels`), yük asansörü |
+| `shared/pickups.js` | Toplanabilir eşya ve güçlendirme değerleri (can, zırh, süreler, yeniden çıkma) |
+| `server/src/Pickups.js` | Eşyaların çıkması / toplanması, silah değiştirme, zırh ve güçlendirme etkileri, varil patlaması |
 | `client/src/main.js` | Açılış, ana döngü |
 | `client/src/Game.js` | Maç içi istemci mantığı ve ağ olayları |
 | `client/src/ui/Menu.js` | Menüler, lobi, uygulama akışı |

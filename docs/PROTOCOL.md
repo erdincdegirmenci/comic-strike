@@ -46,7 +46,9 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `arrows` | `{a:[normal, alevli, zehirli], kill?}`: ok sayıları (öldürme ödülü: her türden +10) |
 | `shout` | `{id, p, n}`: her 10. okta "YA HAK!" narası (`n`: atılan ok sayısı) |
 | `sprayed` | `{id, c, p, n}`: sticker yapıştırıldı |
-| `loadout` | `{loadout, ammo, nades, now}`: silah seçimi kaydedildi (`now` = hemen uygulandı) |
+| `loadout` | `{loadout, ammo, nades, now, pick?}`: silah seçimi kaydedildi (`now` = hemen uygulandı). `pick`: yerden silah / bomba toplandı (CHAOS haritası) |
+| `drop` | `{id, p, k?, w?, r?}`: yerde eşya belirdi. `k`: yok = mermi kutusu · `hp` · `hp2` büyük can · `armor` · `w` silah/bomba (`w` silah id, `r:1` nadir) · `pu` güçlendirme (`w`: `speed`/`shield`/`dd`/`radar`) · `barrel` dolu varilin lambası |
+| `pickup` | `{id, by}`: eşya alındı / kaybolduysa `by:null`. Toplayana ek bilgi: `hp`, `reserve`, `ar` (zırh), `pu` + `ms`, `w` |
 | `match_end` | `{winner, scores, players}` |
 | `sping` | ack ile ping ölçümü |
 
