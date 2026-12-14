@@ -1,4 +1,5 @@
 import { TEAM_INFO, WEAPONS, SLOT_OF_CAT, FLAG_STATE, TEAMS, MODES, isSolo, ARROW } from '@comic-strike/shared/constants.js';
+import { POWER } from '@comic-strike/shared/pickups.js';
 
 // Silah resmi yoksa (düşme vb.) gösterilecek metin
 const KF_TEXT = {
@@ -71,6 +72,32 @@ export class HUD {
       $('hp-val').textContent = hp;
       $('hp-bar').style.width = `${hp}%`;
       $('health').classList.toggle('low', hp <= 30);
+    });
+  }
+
+  /**
+   * Haritadan toplanan zırh ve süreli güçlendirmeler (CHAOS INDUSTRIAL ARENA): can kutusunun yanında
+   * küçük etiketler. buffs: tür -> bitiş anı (performance.now)
+   */
+  setBuffs(armor, buffs) {
+    const now = performance.now();
+    const list = [];
+    if (armor > 0) list.push(['armor', 'ZIRH', String(armor), '#3a86ff']);
+    for (const [k, until] of Object.entries(buffs)) {
+      const left = Math.ceil((until - now) / 1000);
+      if (left > 0 && POWER[k]) list.push([k, POWER[k].NAME, `${left}s`, POWER[k].color]);
+    }
+    this.set('buffs', list.map((x) => x.join(':')).join('|'), () => {
+      const box = $('buffs');
+      if (!box) return;
+      box.replaceChildren();
+      box.classList.toggle('hidden', !list.length);
+      for (const [k, name, val, color] of list) {
+        const c = el('div', `buff ${k}`);
+        c.style.setProperty('--c', color);
+        c.append(el('span', 'buff-name', name), el('b', 'buff-val', val));
+        box.append(c);
+      }
     });
   }
 

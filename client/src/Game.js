@@ -27,6 +27,7 @@ import { solidsOf } from "@comic-strike/shared/maps.js";
 import { stepGrenade, stepRocket, steerRocket, stepArrow } from "@comic-strike/shared/grenade.js";
 import { trainCarry, trainSolids } from "@comic-strike/shared/train.js";
 import { carryOf, gadgetSolids, portalAt, moverPos, nightLevel, TURRET, PORTAL, NIGHT } from "@comic-strike/shared/gadgets.js";
+import { POWER } from "@comic-strike/shared/pickups.js";
 import { LocalPlayer } from "./player/LocalPlayer.js";
 import { RemotePlayer } from "./player/RemotePlayer.js";
 import { Weapon } from "./player/Weapon.js";
@@ -94,7 +95,7 @@ export class Game {
     this.effects = new Effects(this.scene);
     this.trajectory = new Trajectory(this.scene);
     this.flags = new Flags(this.scene);
-    this.drops = new Drops(this.scene);
+    this.drops = new Drops(this.scene, () => this.hud?.icons); // silah eşyaları HUD'un silah resimlerini kullanır
     this.marks = new Marks(this.scene);
     this.ropes = new Ropes(this.scene);
     this.laserDot = new LaserDot(this.scene, this.weapon); // bazuka lazer noktası
@@ -125,6 +126,8 @@ export class Game {
     this.alive = false;
     this.life = 0;
     this.hp = PLAYER.MAX_HP;
+    this.armor = 0; // haritadan toplanan zırh
+    this.buffs = {}; // güçlendirmeler: tür -> bitiş anı (performance.now)
     this.state = "countdown";
     this.scores = { red: 0, blue: 0 };
     this.scoreLimit = 30;
@@ -207,7 +210,7 @@ export class Game {
     on(MSG.MATCH_END, this.onMatchEnd);
     on(MSG.FLAG, this.onFlag);
     on(MSG.MARKED, this.onMarked);
-    on(MSG.DROP, (d) => this.drops.add(d.id, d.p, d.k));
+    on(MSG.DROP, (d) => this.drops.add(d.id, d.p, d.k, d));
     on(MSG.MAP_STATE, this.onMapState);
     on(MSG.GADGET_FX, this.onGadgetFx);
     on(MSG.ROBOTS, (d) => this.world.gadgets?.setRobots(d.r));
@@ -293,6 +296,8 @@ export class Game {
       this.life = d.life;
       this.alive = true;
       this.hp = PLAYER.MAX_HP;
+      this.armor = 0;
+      this.buffs = {};
       this.deathT = 0;
       this.weapon.reset(d.ammo, d.nades, d.loadout, d.reserve, d.arrows);
       this.drawStart = 0;
@@ -456,6 +461,18 @@ export class Game {
       Object.assign(this.weapon.reserve, d.reserve);
       this.sfx.pickup();
       this.hud.flagNotice("+ MERMİ", "good");
+    } else if (d.by === this.myId && d.ar !== undefined) {
+      // Haritadaki eşyalar (shared/pickups.js): zırh, güçlendirme, silah / bomba
+      this.armor = d.ar;
+      this.sfx.pickup();
+      this.hud.flagNotice("+ ZIRH", "good");
+    } else if (d.by === this.myId && d.pu) {
+      this.buffs[d.pu] = performance.now() + d.ms;
+      this.sfx.pickup();
+      this.hud.flagNotice(`${POWER[d.pu].NAME}!`, "good");
+    } else if (d.by === this.myId && d.w) {
+      this.sfx.pickup();
+      this.hud.flagNotice(`+ ${WEAPONS[d.w]?.NAME ?? d.w}`, "good");
     } else if (pos && d.by && pos.distanceTo(this.camera.position) < 12)
       this.sfx.pickup();
   }
@@ -492,6 +509,7 @@ export class Game {
 
   onDamaged(d) {
     this.hp = d.hp;
+    if (d.ar !== undefined) this.armor = d.ar;
     const soft = d.w === "poison" || d.w === "molotov" || d.w === "water" || d.w === "arrow_fire" || d.w === "arrow_poison" || !!WEAPONS[d.w]?.SPRAY;
     this.shake = Math.max(this.shake, soft ? 0.08 : 0.25);
     this.sfx.hurt();
@@ -1664,6 +1682,7 @@ export class Game {
       this.local.look(look.dx, look.dy, this.settings.sensitivity * zoom);
       // Yay gerilirken yavaş yürünür
       this.local.speedMult = this.weapon.def.SPEED_MULT * (this.weapon.def.kind === "bow" ? 1 - WEAPONS.bow.DRAW_SLOW * this.weapon.draw : 1);
+      if (this.buffs?.speed > performance.now()) this.local.speedMult *= POWER.speed.MULT; // hız güçlendirmesi
       this.local.scoped = this.weapon.scope > 0;
       this.local.aiming = this.weapon.aiming;
       this.local.update(dt, input, controls);
@@ -2007,6 +2026,7 @@ export class Game {
     const hud = this.hud;
     const wp = this.weapon;
     hud.setHealth(this.alive ? this.hp : 0);
+    hud.setBuffs(this.alive && this.state !== "ended" ? (this.armor ?? 0) : 0, this.alive && this.state !== "ended" ? (this.buffs ?? {}) : {});
     hud.setAmmo(wp.def, wp.count, wp.reloading, wp.reserveCount);
     hud.setStamina(
       this.alive && this.state !== "ended"

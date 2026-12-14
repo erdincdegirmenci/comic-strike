@@ -8,6 +8,7 @@ import { officeMap } from "./office.js";
 import { archeryMap } from "./archery.js";
 import { toyRoom } from "./toyroom.js";
 import { neoFactory } from "./neoist.js";
+import { chaosArena } from "./chaos.js";
 
 /** Kutu ekleme yardımcıları ve hazır yapılar (kulübe, merdiven, duvar). */
 function builder(defaults = {}) {
@@ -1285,6 +1286,7 @@ export const MAPS = {
   giant: toyRoom(builder), // sadece Herkes Tek (shared/toyroom.js)
   neoist: neoFactory(builder), // bilim kurgu: robot fabrikası + neon şehir (shared/neoist.js, düzenekler shared/gadgets.js)
   archery: archeryMap(builder), // sadece yay + bıçak: kuleler, dere, okçu kampı (shared/archery.js)
+  chaos: chaosArena(builder), // endüstriyel tesis: 6 bölge, tüneller, toplanabilir eşyalar ve variller (shared/chaos.js)
 };
 export const MAP_IDS = Object.keys(MAPS);
 export const DEFAULT_MAP = "city";

@@ -137,6 +137,13 @@ body.pointer-locked .fs-btn { display: none; }
 #health.low #hp-bar { background: var(--red); }
 /* Stamina: hp çubuğunun altında ince sarı çubuk */
 #health .bar.stam { height: 8px; margin-top: 4px; border-width: 2px; }
+/* Haritadan toplanan zırh ve süreli güçlendirmeler (CHAOS INDUSTRIAL ARENA): can kutusunun sağında */
+#buffs { position: absolute; left: 300px; bottom: 24px; display: flex; flex-direction: column-reverse; gap: 5px; align-items: flex-start; }
+#buffs .buff {
+  display: flex; align-items: baseline; gap: 8px; padding: 1px 12px; background: var(--paper); border: 3px solid var(--ink);
+  border-left: 10px solid var(--c); box-shadow: 4px 4px 0 var(--ink); font-size: 17px; transform: rotate(-1deg);
+}
+#buffs .buff b { font-size: 22px; color: var(--c); -webkit-text-stroke: 0.8px var(--ink); }
 #stam-bar { height: 100%; width: 100%; background: var(--yellow); }
 #stamina.tired #stam-bar { background: #f4a259; animation: blink 0.5s steps(2) infinite; }
 #noammo-msg { font-size: 18px; color: var(--red); animation: blink 0.5s steps(2) infinite; }
