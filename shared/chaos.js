@@ -198,6 +198,9 @@ export function chaosArena(builder) {
   item(-5.8, 0, -3.4, 'ammo');
   item(5.8, 0, -3.4, 'ammo');
   item(-8, 0, -9.4, 'nade', NADES);
+  // Böcek (2 hak): atınca yerde koşup en yakın rakibi ısırır (server/src/Bugs.js)
+  item(-5.8, 0, -5.6, 'nade', ['bug']);
+  item(5.8, 0, 5.6, 'nade', ['bug'], { mirror: false });
   item(8, 0, -9.4, 'nade', NADES);
 
   // ======================================================================
@@ -366,6 +369,7 @@ export function chaosArena(builder) {
   item(-13.5, 0, -22, 'w', PISTOLS);
   item(13.5, 0, -22, 'w', PISTOLS);
   item(1.5, 0, -24.5, 'hp');
+  item(-1.5, 0, -24.5, 'nade', ['bug']);
 
   // ======================================================================
   // C. ARAŞTIRMA LABORATUVARI (x 18..38, z -12..12) — beyaz ve mavi
@@ -548,7 +552,6 @@ export function chaosArena(builder) {
   return {
     id: 'chaos',
     name: 'CHAOS INDUSTRIAL ARENA',
-    desc: 'ENDÜSTRİ TESİSİ · KONTEYNERLER · KULE · TÜNELLER · EŞYA TOPLAMA',
     boxes,
     pads,
     gadgets: { movers: [lift] },

@@ -22,6 +22,7 @@ import {
   isSolo,
   ARROW,
   FLAG,
+  ZOMBIE,
 } from "@comic-strike/shared/constants.js";
 import { solidsOf } from "@comic-strike/shared/maps.js";
 import { stepGrenade, stepRocket, steerRocket, stepArrow } from "@comic-strike/shared/grenade.js";
@@ -36,6 +37,8 @@ import { part } from "./fx/Toon.js";
 import { Trajectory } from "./fx/Trajectory.js";
 import { Flags } from "./fx/Flags.js";
 import { Drops } from "./fx/Drops.js";
+import { Bugs } from "./fx/Bugs.js";
+import { KillReplay } from "./fx/KillReplay.js";
 import { Marks } from "./fx/Marks.js";
 import { Ropes } from "./fx/Ropes.js";
 import { LaserDot } from "./fx/LaserDot.js";
@@ -54,8 +57,10 @@ const NADE_GEO = {
   bazooka: new THREE.CylinderGeometry(0.07, 0.07, 0.5, 10), // roket (Y ekseni uçuş yönüne çevrilir)
   flash: new THREE.CylinderGeometry(0.07, 0.07, 0.22, 10),
   frost: new THREE.BoxGeometry(0.17, 0.17, 0.17),
+  bug: new THREE.SphereGeometry(0.12, 10, 6), // böcek kozası
+  bouncer: new THREE.SphereGeometry(0.11, 12, 8), // zıplayan bomba
 };
-const NADE_COLOR = { decoy: "#f4a261", he: "#52b788", smoke: "#adb5bd", poison: "#7cb518", mine: "#4a4e3a", molotov: "#9c6644", bazooka: "#5c6b3a", flash: "#e9ecef", frost: "#7fd3f5" };
+const NADE_COLOR = { decoy: "#f4a261", he: "#52b788", smoke: "#adb5bd", poison: "#7cb518", mine: "#4a4e3a", molotov: "#9c6644", bazooka: "#5c6b3a", flash: "#e9ecef", frost: "#7fd3f5", bug: "#3f8f3a", bouncer: "#ff4fa3" };
 const _yAxis = new THREE.Vector3(0, 1, 0);
 // Uçan ok parçaları (+Y uçuş yönü)
 const ARROW_SHAFT = new THREE.CylinderGeometry(0.018, 0.018, 0.8, 6);
@@ -97,6 +102,8 @@ export class Game {
     this.flags = new Flags(this.scene);
     this.drops = new Drops(this.scene, () => this.hud?.icons); // silah eşyaları HUD'un silah resimlerini kullanır
     this.marks = new Marks(this.scene);
+    this.bugs = new Bugs(this.scene); // yerde koşan böcekler (CHAOS haritası)
+    this.killReplay = new KillReplay({ scene: this.scene, camera: this.camera, effects: this.effects, sfx: this.sfx, physics: this.physics, exclude: () => this.local.collider });
     this.ropes = new Ropes(this.scene);
     this.laserDot = new LaserDot(this.scene, this.weapon); // bazuka lazer noktası
     this.laser = null; // açıkken lazer noktası [x,y,z]
@@ -218,6 +225,11 @@ export class Game {
     on(MSG.REWARD, this.onReward);
     on(MSG.DECOY, this.onDecoy);
     on(MSG.DECOY_END, this.onDecoyEnd);
+    on(MSG.BUG, (d) => this.bugs.add(d, d.o === this.myId || (!isSolo(this.mode) && d.tm === this.team)));
+    on(MSG.BUGS, (d) => this.bugs.sync(d.b));
+    on(MSG.BUG_END, this.onBugEnd);
+    on(MSG.INFECT, this.onInfect);
+    on(MSG.MAP_VOTE, this.onMapVote);
     on(MSG.GUN, this.onGun);
     on(MSG.ARROWS, (d) => {
       this.weapon.arrows = [...d.a];
@@ -257,6 +269,7 @@ export class Game {
     }
     this.timeLeft = s.tl;
     this.timeStamp = performance.now();
+    if (s.z !== undefined) this.zombieLeft = s.z; // zombi modu: ilk enfeksiyona kalan ms (0: başladı)
 
     for (const [
       id,
@@ -789,7 +802,7 @@ export class Game {
     if (d.fz) {
       // Mayın söndü (süresi doldu / yeni mayın kuruldu): hasarsız küçük duman
       this.effects.poof(_tmp);
-    } else if (d.t === "decoy") {
+    } else if (d.t === "decoy" || d.t === "bug") {
       this.effects.poof(_tmp);
     } else if (d.t === "flash") {
       this.effects.flashBurst(_tmp);
@@ -802,7 +815,7 @@ export class Game {
       const w = WEAPONS.molotov;
       this.effects.fire(_tmp, w.RADIUS, (d.rem ?? w.DURATION) / 1000);
       if (!d.rem) this.sfx.fireBurst(Math.max(0.05, 1 - dist / 50));
-    } else if (d.t === "he" || d.t === "mine" || d.t === "bazooka") {
+    } else if (d.t === "he" || d.t === "mine" || d.t === "bazooka" || d.t === "bouncer") {
       this.effects.explosion(_tmp);
       this.sfx.explosion(Math.max(0.05, 1 - dist / 70));
       if (dist < 14) this.shake = Math.max(this.shake, 0.5 * (1 - dist / 14));
@@ -866,6 +879,17 @@ export class Game {
   clearDecoys() {
     for (const r of this.decoys?.values() ?? []) r.dispose();
     this.decoys = new Map();
+    this.bugs?.clear();
+  }
+
+  /** Böcek öldü (vuruldu / patlamada ezildi) ya da süresi doldu */
+  onBugEnd(d) {
+    const pos = this.bugs.remove(d.id) ?? new THREE.Vector3(d.p[0], d.p[1], d.p[2]);
+    this.effects.poof(pos);
+    if (!d.by) return;
+    _tmp.copy(pos).y += 1;
+    this.effects.word(_tmp, "ÇITIRT!", "#7b2cbf");
+    if (d.by === this.myId) this.hud.flagNotice("BÖCEĞİ EZDİN!", "good");
   }
 
   // ---------------- Silah Yarışı ----------------
@@ -1181,10 +1205,70 @@ export class Game {
     this.clearStatus();
     this.weapon.visible = false;
     this.weapon.scope = 0;
+    this.onMatchEndUi?.();
     const names = new Map([...this.roster.values()].map((p) => [p.id, p.name]));
-    this.hud.end(d, this.team, names, this.myId);
+    const showEnd = () => {
+      this.hud.replayBanner(null);
+      this.hud.end(d, this.team, names, this.myId, d.best ? () => this.playBestKill(d.best, showEnd) : null);
+    };
     this.input.unlock();
+    // En iyi öldürme varsa önce onun tekrarı oynar, sonra sonuç ekranı gelir
+    if (d.best) this.playBestKill(d.best, showEnd);
+    else showEnd();
   }
+
+  /** Zombi modunda zombi miyim */
+  get amZombie() {
+    return this.mode === "zombie" && this.roster?.get(this.myId)?.z === 1;
+  }
+
+  /** Zombi modu: biri zombi oldu (first: ilk zombiler) ya da son insan kaldı (last) */
+  onInfect(d) {
+    const me = d.id === this.myId;
+    const info = this.roster.get(d.id);
+    const name = me ? "SEN" : (info?.name ?? "?");
+    if (d.last) {
+      this.hud.flagNotice(me ? "SON İNSAN SENSİN! DAYAN!" : `SON İNSAN: ${name}`, me ? "good" : "bad");
+      this.sfx.streak(3);
+      return;
+    }
+    // Takım değişikliğini ROOM_STATE'ten önce uygula: renkler ve etiketler hemen değişsin
+    if (info) {
+      info.z = 1;
+      info.team = "blue";
+      this.syncRoster([...this.roster.values()]);
+    }
+    if (me) {
+      this.protectedUntil = 0; // sunucu da doğuş korumasını kaldırdı
+      this.hud.setZombie(true);
+      this.hud.flagNotice(d.first ? "İLK ZOMBİ SENSİN! İNSANLARI ISIR!" : "ZOMBİ OLDUN! İNSANLARI ISIR!", "bad");
+    } else {
+      const good = this.team === "blue";
+      this.hud.flagNotice(d.first ? `ENFEKSİYON BAŞLADI! ${name} ZOMBİ` : `${name} ZOMBİ OLDU!`, good ? "good" : "bad");
+    }
+    this.sfx.hurt();
+  }
+
+  /** Maç sonu harita oylaması: {o: haritalar, c: oy sayıları, done?, w?} */
+  onMapVote(d) {
+    this.mapVote = { ...d, mine: this.mapVote?.mine ?? null };
+    this.hud.setMapVote(this.mapVote, (id) => {
+      if (this.mapVote?.done) return;
+      this.mapVote.mine = id;
+      this.net.emit(MSG.MAP_VOTE, id);
+      this.hud.setMapVote(this.mapVote);
+    });
+  }
+
+  /** Maç sonu en iyi öldürme tekrarı (sonuç ekranındaki düğmeyle yeniden de izlenir) */
+  playBestKill(best, onDone) {
+    this.hud.hideEnd();
+    for (const r of this.remotes.values()) r.root.visible = false;
+    this.clearDecoys();
+    this.hud.replayBanner(best, (id) => (id === this.myId ? "SEN" : null));
+    this.killReplay.start(best, onDone);
+  }
+
 
   // ---------------- Maç yaşam döngüsü ----------------
 
@@ -1227,6 +1311,11 @@ export class Game {
     this.state = info.countdown > 0 ? "countdown" : "playing";
     this.mode = info.mode ?? "tdm";
     this.flags.setup(this.mode === "ctf" ? info.flagBases : null);
+    this.killReplay.stop();
+    this.mapVote = null;
+    this.zombieLeft = 0;
+    this.hud.setMapVote(null);
+    this.hud.setZombie(false);
     this.hud.setMode(this.mode);
     this.countdownEnd = performance.now() + info.countdown;
     this.weapon.visible = false;
@@ -1242,6 +1331,10 @@ export class Game {
 
   stop() {
     this.active = false;
+    this.killReplay.stop();
+    this.hud.replayBanner(null);
+    this.hud.setZombie(false);
+    this.hud.setMapVote(null);
     this.input.gameActive = false;
     for (const r of this.remotes.values()) this.removeRemote(r);
     this.remotes.clear();
@@ -1437,6 +1530,7 @@ export class Game {
       if (rp.alive && rp.visible && (this.ff || this.isEnemy(rp))) targets.push(rp.body); // takım ateşinde arkadaşlar da
     for (const rp of this.decoys.values())
       if (rp.owner !== this.myId && (this.ff || this.isEnemy(rp))) targets.push(rp.body);
+    targets.push(...this.bugs.bodies(this.myId));
     const ph = targets.length
       ? this.raycaster.intersectObjects(targets, true)[0]
       : null;
@@ -1681,7 +1775,7 @@ export class Game {
       const zoom = Math.min(1, this.camera.fov / this.settings.fov);
       this.local.look(look.dx, look.dy, this.settings.sensitivity * zoom);
       // Yay gerilirken yavaş yürünür
-      this.local.speedMult = this.weapon.def.SPEED_MULT * (this.weapon.def.kind === "bow" ? 1 - WEAPONS.bow.DRAW_SLOW * this.weapon.draw : 1);
+      this.local.speedMult = this.weapon.def.SPEED_MULT * (this.weapon.def.kind === "bow" ? 1 - WEAPONS.bow.DRAW_SLOW * this.weapon.draw : 1) * (this.amZombie ? ZOMBIE.SPEED : 1);
       if (this.buffs?.speed > performance.now()) this.local.speedMult *= POWER.speed.MULT; // hız güçlendirmesi
       this.local.scoped = this.weapon.scope > 0;
       this.local.aiming = this.weapon.aiming;
@@ -1702,7 +1796,7 @@ export class Game {
     }
     this.updateLaser(now, controls);
     this.updateTrajectory(controls);
-    if (input.locked && this.state !== "ended" && this.mode !== "gun" && !this.world.map.arsenal && input.pressed("KeyB"))
+    if (input.locked && this.state !== "ended" && this.mode !== "gun" && !this.amZombie && !this.world.map.arsenal && input.pressed("KeyB"))
       this.onBuyMenu?.();
     this.weapon.update(dt, now, this.local, look);
 
@@ -1755,6 +1849,7 @@ export class Game {
       this.myId,
     );
     this.drops.update(dt);
+    this.bugs.update(dt);
     this.marks.update(this.camera);
     this.ropes.update();
     this.effects.update(dt);
@@ -1777,6 +1872,10 @@ export class Game {
     const me = this.local.position;
     const R2 = PLAYER.RADIUS * 2 - 0.02;
     const myTop = me.y + (this.local.crouching ? PLAYER.CROUCH_HEIGHT : PLAYER.HEIGHT);
+    const sep = this.local.sep;
+    let sx = 0;
+    let sz = 0;
+    let depth = 0;
     for (const r of this.remotes.values()) {
       const c = r.body3;
       if (!c) continue;
@@ -1791,7 +1890,24 @@ export class Game {
       const overlap =
         Math.hypot(p.x - me.x, p.z - me.z) < R2 && p.y < myTop && p.y + h > me.y;
       if (overlap) {
+        // İç içeyiz: kapsül kapanır (fizik takılmasın) ama yerel oyuncu bir sonraki karede dışarı itilir
+        // ve rakibe doğru yürüyemez (LocalPlayer.applySeparation). Eskiden içinden geçilebiliyordu.
         if (c.isEnabled()) c.setEnabled(false);
+        let dx = me.x - p.x;
+        let dz = me.z - p.z;
+        let d = Math.hypot(dx, dz);
+        if (d < 1e-3) {
+          // Tam üst üste: baktığımız yönün tersine çıkalım
+          dx = Math.sin(this.local.yaw);
+          dz = Math.cos(this.local.yaw);
+          d = 0;
+        } else {
+          dx /= d;
+          dz /= d;
+        }
+        sx += dx;
+        sz += dz;
+        depth = Math.max(depth, R2 + 0.04 - d);
         continue;
       }
       if (crouch !== c.userCrouch) {
@@ -1801,6 +1917,12 @@ export class Game {
       c.setTranslation({ x: p.x, y: p.y + h / 2, z: p.z });
       if (!c.isEnabled()) c.setEnabled(true);
     }
+    const sl = Math.hypot(sx, sz);
+    if (depth > 0 && sl > 1e-3) {
+      sep.x = sx / sl;
+      sep.z = sz / sl;
+      sep.depth = depth;
+    } else sep.depth = 0;
   }
 
   /** Elinde bomba varken nereye düşeceğini göster */
@@ -1886,9 +2008,15 @@ export class Game {
           stepRocket(g.sim, solids);
           continue;
         }
-        stepGrenade(g.sim, g.mine ? this.solids : solids);
+        const bounced = g.sim.bounces ?? 0;
+        stepGrenade(g.sim, g.mine ? this.solids : solids, WEAPONS[g.t]?.BOUNCE);
+        // Zıplayan bomba: her sert sekmede "boing"
+        if (g.t === "bouncer" && (g.sim.bounces ?? 0) > bounced) {
+          _tmp.set(g.sim.p[0], g.sim.p[1], g.sim.p[2]);
+          if (_tmp.distanceTo(this.camera.position) < 30) this.sfx.boing();
+        }
         // Sekme sesi: dikey hız yön değiştirdiyse
-        if (g.lastVy < -2 && g.sim.v[1] > 0) {
+        else if (g.lastVy < -2 && g.sim.v[1] > 0) {
           _tmp.set(g.sim.p[0], g.sim.p[1], g.sim.p[2]);
           this.sfx.bounce(
             Math.max(0, 1 - _tmp.distanceTo(this.camera.position) / 25),
@@ -1953,6 +2081,10 @@ export class Game {
   updateCamera(dt) {
     const l = this.local;
     const cam = this.camera;
+    if (this.killReplay.active) {
+      this.killReplay.update(dt); // tekrar kamerası kendi yönetir
+      return;
+    }
     if (this.alive) {
       l.eye(cam.position);
       cam.rotation.set(l.pitch, l.yaw, 0);
@@ -2070,6 +2202,9 @@ export class Game {
         if (!lead || sc > lead.sc) lead = { name: p.name, sc };
       }
       hud.setFfaScores(score(this.myId), lead?.sc ?? 0, lead?.name ?? "-", this.scoreLimit);
+    } else if (this.mode === "zombie") {
+      const left = this.state === "playing" ? Math.max(0, (this.zombieLeft ?? 0) - (now - this.timeStamp)) : 0;
+      hud.setZombieScores(this.scores.red, this.scores.blue, Math.ceil(left / 1000), this.state === "countdown");
     } else
       hud.setScores(
         this.scores.red,
@@ -2085,7 +2220,6 @@ export class Game {
       const ownHome = st[TEAMS.indexOf(this.team)] === FLAG_STATE.BASE;
       hud.setFlags(st, this.alive && carrying, ownHome);
     } else hud.setFlags(null);
-    hud.setPing(this.myPing);
     const elapsed = this.state === "playing" ? now - this.timeStamp : 0;
     hud.setTime(this.timeLeft - elapsed);
     const scoped = this.alive && wp.scope > 0;

@@ -1,15 +1,18 @@
 import {
-  PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS, ARROW,
+  PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS, ARROW, REPLAY, MAP_VOTE,
 } from '@comic-strike/shared/constants.js';
 import { stepGrenade, throwVelocity, steerRocket, arrowVelocity } from '@comic-strike/shared/grenade.js';
 import { MSG } from '@comic-strike/shared/protocol.js';
-import { MAPS, MAP_IDS, DEFAULT_MAP, solidsOf, flagBases } from '@comic-strike/shared/maps.js';
+import { MAPS, MAP_IDS, DEFAULT_MAP, solidsOf, flagBases, mapFits } from '@comic-strike/shared/maps.js';
 import { trainSolids, trainCarry, onTrain } from '@comic-strike/shared/train.js';
 import { Player } from './Player.js';
 import { castShot } from './HitScan.js';
 import { BotSocket, BotBrain, botName } from './Bot.js';
 import { GadgetSystem } from './Gadgets.js';
 import { PickupSystem } from './Pickups.js';
+import { BugSystem } from './Bugs.js';
+import { KillReplay } from './Replay.js';
+import { ZombieMode } from './Zombie.js';
 import { onMover, carryOf, VEND } from '@comic-strike/shared/gadgets.js';
 
 const MIN_PLAYERS = Number(process.env.MIN_PLAYERS) || MIN_PLAYERS_TO_START;
@@ -24,7 +27,7 @@ const norm = (v) => {
 };
 
 // Patlayıp alan hasarı veren mermiler
-const EXPLOSIVE = new Set(['he', 'mine', 'bazooka']);
+const EXPLOSIVE = new Set(['he', 'mine', 'bazooka', 'bouncer']);
 
 /** dir etrafında en fazla `spread` radyan sapan rastgele yön (pompalı saçması) */
 function coneDir(dir, spread) {
@@ -60,6 +63,10 @@ export class Room {
     this.grenades = [];
     this.clouds = []; // aktif zehir bulutları
     this.decoys = new Map(); // id -> sahte kopya
+    this.bugs = new BugSystem(this); // yerde koşan böcekler (CHAOS haritası, bkz. Bugs.js)
+    this.replay = new KillReplay(this); // maç sonu en iyi öldürme tekrarı (bkz. Replay.js)
+    this.zombie = null; // Zombi modu kuralları (maç sırasında, bkz. Zombie.js)
+    this.mapVote = null; // maç sonu harita oylaması: { options, votes: Map(oyuncu -> harita) }
     this.drops = new Map(); // yerdeki mermi kutuları: id -> {id, p, until}
     this.nextDropId = 1;
     this.botSeq = 0;
@@ -120,6 +127,11 @@ export class Room {
     if (p && this.gx && this.state === 'playing') this.gx.onInteract(p, d);
   }
 
+  /** Zombi modu */
+  get zombieMode() {
+    return this.mode === 'zombie';
+  }
+
   /** Ölüm Yarışı: takım puanı = takımın öldürme sayısı */
   get killRace() {
     return this.mode === 'kills';
@@ -128,13 +140,14 @@ export class Room {
   /** Oyuncunun doğabileceği noktalar (Herkes Tek'te tüm haritaya dağılmış noktalar) */
   spawnPoints(p) {
     const s = this.map.spawns;
-    if (this.ffa || p.team === 'ffa') return s.ffa ?? [...s.red, ...s.blue];
+    if (this.ffa || p.team === 'ffa' || this.zombieMode) return s.ffa ?? [...s.red, ...s.blue]; // zombide herkes dağınık doğar
     return s[p.team];
   }
 
   /** Yeni gelen oyuncunun takımı */
   newTeam() {
     if (this.ffa) return 'ffa';
+    if (this.zombieMode) return this.zombie?.started ? 'blue' : 'red'; // zombide herkes insan başlar
     return this.teamCount('red') <= this.teamCount('blue') ? 'red' : 'blue';
   }
 
@@ -142,6 +155,10 @@ export class Room {
   assignTeams() {
     if (this.ffa) {
       for (const p of this.players.values()) p.team = 'ffa';
+      return;
+    }
+    if (this.zombieMode) {
+      for (const p of this.players.values()) p.team = 'red';
       return;
     }
     for (const p of this.players.values()) if (p.team !== 'red' && p.team !== 'blue') p.team = null;
@@ -216,7 +233,9 @@ export class Room {
     const team = this.newTeam();
     const p = new Player(socket, name, team, char);
     p.loadout = cleanLoadout(loadout);
+    if (this.zombie) this.zombie.onJoin(p);
     this.players.set(p.id, p);
+    this.zombie?.updateScores();
     if (!this.hostId) this.hostId = p.id;
     socket.join(this.code);
     socket.data.room = this;
@@ -229,6 +248,7 @@ export class Room {
       this.sendActiveHazards(socket);
       this.gx?.send(socket);
       this.items?.send(socket);
+      this.bugs.send(socket);
       this.spawn(p);
     }
   }
@@ -256,6 +276,7 @@ export class Room {
     this.sprays.delete(id);
     for (const o of this.players.values()) o.grudge.delete(id);
     for (const d of [...this.decoys.values()]) if (d.owner === p) this.removeDecoy(d);
+    this.bugs.removeOwner(p);
     console.log(`[room ${this.code}] ${p.name} ayrıldı`);
     // Odada sadece botlar kaldıysa oda kapanır
     if (this.humans === 0) {
@@ -263,6 +284,10 @@ export class Room {
       return this.destroy();
     }
     if (this.hostId === id) this.hostId = [...this.players.values()].find((o) => !o.isBot).id;
+    if (this.zombie && this.inMatch) {
+      this.zombie.updateScores();
+      this.zombie.check(Date.now()); // son insan çıktıysa zombiler kazanır
+    }
     this.broadcastRoom();
   }
 
@@ -272,16 +297,18 @@ export class Room {
     if (id !== this.hostId) return;
     if (!this.canJoin()) return this.notice(this.players.get(id), 'Oda dolu.');
     const team = this.newTeam();
-    if (!this.ffa && this.teamCount(team) >= MAX_PER_TEAM) return this.notice(this.players.get(id), 'Takımlar dolu.');
+    if (!this.ffa && !this.zombieMode && this.teamCount(team) >= MAX_PER_TEAM) return this.notice(this.players.get(id), 'Takımlar dolu.');
     const n = this.botSeq++;
     const sock = new BotSocket(this.io, `bot-${this.code}-${n}`);
     const p = new Player(sock, botName(n), team, CHARACTER_IDS[n % CHARACTER_IDS.length]);
     p.ready = true;
+    if (this.zombie) this.zombie.onJoin(p);
     p.bot = new BotBrain(p, this);
     // Botlar da farklı silah ve bombalar kullansın
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
-    p.loadout = cleanLoadout({ primary: pick(LOADOUT_OPTIONS.primary), pistol: pick(LOADOUT_OPTIONS.pistol), nade: pick(['he', 'he', 'molotov', 'frost', 'flash', 'decoy']) });
+    p.loadout = cleanLoadout({ primary: pick(LOADOUT_OPTIONS.primary), pistol: pick(LOADOUT_OPTIONS.pistol), nade: pick(['he', 'he', 'bouncer', 'molotov', 'frost', 'flash', 'decoy']) });
     this.players.set(p.id, p);
+    this.zombie?.updateScores();
     console.log(`[room ${this.code}] ${p.name} eklendi (${team})`);
     this.broadcastRoom();
     if (this.inMatch) this.spawn(p);
@@ -349,7 +376,7 @@ export class Room {
 
   onSetTeam(id, team) {
     const p = this.players.get(id);
-    if (!p || this.state !== 'lobby' || this.ffa || !TEAMS.includes(team) || p.team === team) return;
+    if (!p || this.state !== 'lobby' || this.ffa || this.zombieMode || !TEAMS.includes(team) || p.team === team) return;
     if (this.teamCount(team) >= MAX_PER_TEAM) return this.notice(p, 'Bu takım dolu.');
     p.team = team;
     p.ready = false;
@@ -371,8 +398,8 @@ export class Room {
       this.mode = 'ffa';
       this.assignTeams();
     }
-    // Sabit silahlı haritada (yay) Silah Yarışı oynanmaz
-    if (MAPS[mapId].arsenal && this.gun) {
+    // Bu harita seçili modda oynanamıyorsa (Silah Yarışı yay haritasında) varsayılan moda dön
+    if (!mapFits(mapId, this.mode)) {
       this.mode = DEFAULT_MODE;
       this.assignTeams();
     }
@@ -383,9 +410,8 @@ export class Room {
     if (id !== this.hostId || this.state !== 'lobby' || !MODE_IDS.includes(mode) || mode === this.mode) return;
     this.mode = mode;
     this.assignTeams();
-    // Herkes Tek'e özel harita diğer modlarda oynanmaz
-    if (!this.ffa && this.map.ffaOnly) this.mapId = DEFAULT_MAP;
-    if (this.gun && this.map.arsenal) this.mapId = DEFAULT_MAP;
+    // Seçili harita bu modda oynanamıyorsa uyan ilk haritaya geç (takımlı modda Dev Oda, Silah Yarışı'nda yay haritası olmaz)
+    if (!mapFits(this.mapId, mode)) this.mapId = MAP_IDS.find((m) => mapFits(m, mode)) ?? DEFAULT_MAP;
     this.broadcastRoom();
   }
 
@@ -500,6 +526,12 @@ export class Room {
     this.grenades.length = 0;
     this.clouds.length = 0;
     this.decoys.clear();
+    this.bugs.clear();
+    this.replay.reset();
+    this.mapVote = null;
+    this.zombie = null;
+    for (const p of this.players.values()) p.zombie = false;
+    if (this.zombieMode) this.zombie = new ZombieMode(this);
     this.gunWinner = null;
     this.drops.clear();
     this.sprays.clear();
@@ -560,7 +592,9 @@ export class Room {
     }
     this.items?.onSpawn(p);
     if (this.map.forceLoadout) p.loadout = { ...p.loadout, ...this.map.forceLoadout };
+    this.zombie?.onSpawn(p); // zombi: sadece pençe
     p.resetLoadout();
+    this.zombie?.afterSpawn(p); // zombi: fazla can
     if (p.isBot) {
       // Botlar mermi derdine düşmesin
       for (const k of Object.keys(p.reserve)) if (k !== 'knife') p.reserve[k] = 999;
@@ -679,6 +713,7 @@ export class Room {
     const p = this.players.get(id);
     if (!p || typeof w !== 'string' || !Object.hasOwn(WEAPONS, w) || p.weapon === w || !p.owns(w) || p.frozen) return;
     p.weapon = w;
+    p.switchedAt = Date.now(); // yay: germe en erken silah alındıktan sonra başlar
     p.reloadUntil = 0; // silah değişince şarjör değiştirme iptal
   }
 
@@ -723,7 +758,7 @@ export class Room {
         targets.push({ player: o, pos, crouch: past.crouch });
       }
     }
-    targets.push(...this.decoyTargets(p));
+    targets.push(...this.fakeTargets(p));
     const solids = this.solidsAt(viewT);
     if (w.SPRAY) return this.fireSpray(p, w, dir, origin, targets, now, solids);
     if (w.PELLETS) return this.firePellets(p, w, dir, d.ds, origin, targets, now, solids);
@@ -766,7 +801,7 @@ export class Room {
 
   /** Dondurucu isabeti: yeterince üst üste gelirse dondur */
   chill(v, w, now) {
-    if (v.isDecoy || v.frozen || now < v.frozenUntil + FREEZE.IMMUNE) return;
+    if (v.isDecoy || v.isBug || v.frozen || now < v.frozenUntil + FREEZE.IMMUNE) return;
     if (now - v.chillAt > FREEZE.CHILL_WINDOW) v.chill = 0;
     v.chillAt = now;
     if (++v.chill >= w.CHILL) this.freeze(v, w.FREEZE_MS, now);
@@ -862,14 +897,17 @@ export class Room {
     }
     while (dirs.length < w.PELLETS) dirs.push(coneDir(dir, w.PELLET_SPREAD));
     const [near, far] = w.FALLOFF;
+    const [blank, blankMult] = w.POINT_BLANK ?? [0, 1];
     const per = new Map();
     const ends = [];
     for (const pd of dirs) {
-      const hit = castShot(origin, pd, solids, targets, w.RANGE);
+      const hit = castShot(origin, pd, solids, targets, w.RANGE, w.PELLET_R ?? 0);
       ends.push(hit.point.map(r2));
       this.items?.onShot(p, hit, now); // patlayıcı varil
       if (!hit.player) continue;
-      const k = Math.max(w.MIN_FALLOFF, 1 - Math.max(0, hit.distance - near) / (far - near) * (1 - w.MIN_FALLOFF));
+      // Mesafeye göre hasar: dibinde bonus, near'a kadar tam, far'da en az MIN_FALLOFF
+      const k = hit.distance <= blank ? blankMult
+        : Math.max(w.MIN_FALLOFF, 1 - Math.max(0, hit.distance - near) / (far - near) * (1 - w.MIN_FALLOFF));
       const zone = hit.head ? w.HEADSHOT_MULT : hit.leg ? DAMAGE_ZONE.LEG : 1;
       const r = per.get(hit.player) ?? { dmg: 0, head: false, point: hit.point.map(r2) };
       r.dmg += w.DAMAGE * zone * k;
@@ -934,7 +972,7 @@ export class Room {
     for (const o of this.players.values()) {
       if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching });
     }
-    targets.push(...this.decoyTargets(g.by));
+    targets.push(...this.fakeTargets(g.by));
     const hit = castShot(g.sim.p, dir, this.solidsAt(), targets, len);
     if (hit.distance < len) {
       const back = Math.min(0.1, hit.distance);
@@ -953,6 +991,11 @@ export class Room {
     const type = Math.max(0, Math.min(ARROW.TYPES.length - 1, d.a | 0));
     if (!p.arrows || !(p.arrows[type] > 0)) return;
     p.arrows[type]--;
+    // Germe oranını istemci söyler; ama yay bir önceki oktan / silahı almaktan bu yana olduğundan fazla
+    // gerilmiş olamaz (hileli istemci her oku tam güçle atamasın). 250 ms gecikme payı.
+    const since = now - Math.max(p.arrowAt ?? 0, p.switchedAt ?? 0) + 250;
+    const draw = Math.min(typeof d.c === 'number' ? d.c : 0, since / w.DRAW_TIME);
+    p.arrowAt = now;
     p.lastShot = now + w.FIRE_INTERVAL * 0.8;
     p.protectedUntil = 0;
     p.fired = true;
@@ -960,7 +1003,7 @@ export class Room {
     const wall = castShot(eye, dir, this.solidsAt(now), [], 0.7);
     const ahead = Math.max(0, Math.min(0.5, wall.distance - 0.1));
     const o = [eye[0] + dir[0] * ahead, eye[1] + dir[1] * ahead - 0.05, eye[2] + dir[2] * ahead].map(r3);
-    const v = arrowVelocity(dir, typeof d.c === 'number' ? d.c : 0, this.map).map(r3);
+    const v = arrowVelocity(dir, draw, this.map).map(r3);
     const g = { g: this.nextGid++, t: 'bow', a: type, by: p, sim: { p: [...o], v: [...v] }, born: now, steps: 0, direct: null, from: eye.map(r2) };
     this.grenades.push(g);
     this.emit(MSG.GRENADE, { g: g.g, t: 'bow', id: p.id, o, v, a: type });
@@ -981,7 +1024,7 @@ export class Room {
     for (const o of this.players.values()) {
       if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching });
     }
-    targets.push(...this.decoyTargets(g.by));
+    targets.push(...this.fakeTargets(g.by));
     const hit = castShot(g.sim.p, dir, this.solidsAt(), targets, len);
     if (hit.distance < len) {
       const back = Math.min(0.02, hit.distance);
@@ -1003,7 +1046,7 @@ export class Room {
     if (!v || this.state !== 'playing' || !this.players.has(g.by.id)) return;
     const type = ARROW.TYPES[g.a];
     const A = ARROW[type];
-    if (v.isDecoy) return this.applyDamage(g.by, v, false, at.map(r2), now, ARROW.normal.DAMAGE, 'bow', g.from);
+    if (v.isDecoy || v.isBug) return this.applyDamage(g.by, v, false, at.map(r2), now, ARROW.normal.DAMAGE, 'bow', g.from);
     if (type === 'normal') {
       // Gövde 25, kafa 100 (tek atış)
       return this.applyDamage(g.by, v, !!g.head, at.map(r2), now, g.head ? A.HEAD_DAMAGE : A.DAMAGE, 'bow', g.from);
@@ -1079,8 +1122,10 @@ export class Room {
   onSetLoadout(id, d) {
     const p = this.players.get(id);
     if (!p || !d || this.gun || this.map.arsenal) return;
-    const chosen = { ...cleanLoadout(d), ...(this.map.forceLoadout ?? {}) };
     const now = Date.now();
+    if (now - (p.lastLoadout ?? 0) < 250) return; // sürekli seçim paketiyle sunucu yorulmasın
+    p.lastLoadout = now;
+    const chosen = { ...cleanLoadout(d), ...(this.map.forceLoadout ?? {}) };
     const canNow = p.alive && this.inMatch && !p.fired && (this.state === 'countdown' || now - p.spawnedAt < BUY_TIME);
     // Elinde yerden toplanmış silah varsa yeni seçim bir sonraki doğuşta geçerli olur
     if (p.baseLoadout && !canNow) p.baseLoadout = chosen;
@@ -1128,10 +1173,10 @@ export class Room {
       // Mayın ve kopya hareketli trene takılmaz (üstünde asılı kalmasın)
       const solids = g.t === 'mine' || g.t === 'decoy' ? this.solids : this.solidsAt(now);
       while (g.steps < target && !impact) {
-        impact = w.ROCKET ? this.stepRocket(g) : stepGrenade(g.sim, solids) && !!w.IMPACT;
+        impact = w.ROCKET ? this.stepRocket(g) : stepGrenade(g.sim, solids, w.BOUNCE) && (!!w.IMPACT || g.sim.bounces >= w.BOUNCES);
         g.steps++;
       }
-      if (w.ROCKET || w.IMPACT) {
+      if (w.ROCKET || w.IMPACT || w.BOUNCES) {
         // Güdümlü roket yön değiştirdiyse herkes görsün (en sık 20 Hz)
         if (w.GUIDED && g.steered && !impact && now - (g.lastSync ?? 0) >= 50) {
           g.steered = false;
@@ -1189,6 +1234,7 @@ export class Room {
     const at = g.sim.p.map(r2);
     this.emit(MSG.BOOM, { g: g.g, t: g.t, p: at });
     if (g.t === 'decoy') return this.placeDecoy(g, now);
+    if (g.t === 'bug') return this.bugs.hatch(g, now);
     if (g.t === 'poison' || g.t === 'molotov') {
       // Zehir bulutu / alev halısı: süre boyunca içindekilere hasar
       const w = WEAPONS[g.t];
@@ -1206,6 +1252,7 @@ export class Room {
     const center = [at[0], at[1] + 0.2, at[2]];
     this.gx?.onExplosion(center, w.RADIUS, attacker, w.DAMAGE, now); // cam köprü kırılır, taret hasar alır
     this.items?.onExplosion(center, w.RADIUS, attacker, now); // yakındaki variller de patlar
+    this.bugs.onExplosion(center, w.RADIUS, attacker); // böcekler ezilir
     for (const d of [...this.decoys.values()]) {
       if (d === g.direct || Math.hypot(d.pos[0] - at[0], d.pos[1] + 0.9 - center[1], d.pos[2] - at[2]) < w.RADIUS) {
         if (d.owner !== attacker && this.canHurt(attacker, d)) this.removeDecoy(d, attacker);
@@ -1256,9 +1303,12 @@ export class Room {
   }
 
   applyDamage(attacker, victim, head, point, now, dmg, weapon, from = attacker.pos) {
+    if (victim.isBug) return this.bugs.damage(victim, attacker, dmg, point);
     if (victim.isDecoy) return this.hitDecoy(victim, attacker, dmg);
     if (now < victim.protectedUntil) return;
     if (this.items) dmg = this.items.modDamage(attacker, victim, dmg, now); // zırh, kalkan, çift hasar
+    if (this.zombie) dmg = this.zombie.modDamage(attacker, victim, dmg, weapon); // zombi pençesi
+    victim.lastHurt = now;
     victim.hp = Math.max(0, victim.hp - dmg);
     const killed = victim.hp <= 0;
     const self = attacker === victim;
@@ -1319,13 +1369,14 @@ export class Room {
       // Ölüm Yarışı: sadece rakip öldürmek sayılır (arkadaş öldürmek takımdan 1 öldürme düşer)
       if (teamKill) this.scores[attacker.team] = Math.max(0, this.scores[attacker.team] - 1);
       else if (!self) this.scores[attacker.team] += 1;
-    } else if (!this.ctf && !this.ffa) {
+    } else if (!this.ctf && !this.ffa && !this.zombie) {
       if (teamKill) this.scores[attacker.team] += SCORE.TEAMKILL;
       else if (!self) this.scores[attacker.team] += SCORE.KILL;
       if (revenge) this.scores[attacker.team] += REVENGE.BONUS;
       for (const ap of assists) this.scores[ap.team] += SCORE.ASSIST;
       this.scores[victim.team] += SCORE.DEATH;
     }
+    this.zombie?.onDeath(victim, now); // ölen insan zombiye döner (takım puanları = canlı sayım)
     this.dropFlagOf(victim, now);
     this.dropAmmo(victim, now);
     this.items?.onDeath(victim, now);
@@ -1336,12 +1387,15 @@ export class Room {
       sr: !self && !teamKill && attacker.alive ? attacker.streak : 0, mk: !self && !teamKill ? attacker.multi : 0, se: ended,
       rv: revenge ? 1 : 0, nm: nemesis ? 1 : 0,
     });
+    this.zombie?.check(now); // insan kalmadıysa zombiler kazanır
+    if (this.state === 'ended') return;
+    if (!self && !teamKill) this.replay.onKill(attacker, victim, head, weapon, now, { multi: attacker.multi, revenge, streak: attacker.streak });
     this.checkScoreLimit();
   }
 
   /** Puan sınırına ulaşıldı mı (Takım Savaşı: takım puanı, Herkes Tek: oyuncu puanı) */
   checkScoreLimit() {
-    if (this.ctf || this.state === 'ended') return;
+    if (this.ctf || this.zombie || this.state === 'ended') return;
     if (this.gun) {
       if (this.gunWinner) this.endMatch();
       return;
@@ -1380,9 +1434,10 @@ export class Room {
     return { id: d.id, o: d.owner.id, n: d.owner.name, c: d.owner.char, tm: d.team, p: d.pos, yaw: d.yaw, w: d.weapon, rem: d.until - now };
   }
 
-  /** p'nin vurabileceği kopyalar (isabet hedefi olarak) */
-  decoyTargets(p) {
-    return [...this.decoys.values()].filter((d) => d.owner !== p && this.canHurt(p, d)).map((d) => ({ player: d, pos: d.pos, crouch: false }));
+  /** p'nin vurabileceği oyuncu olmayan hedefler: sahte kopyalar ve böcekler (isabet hedefi olarak) */
+  fakeTargets(p) {
+    const decoys = [...this.decoys.values()].filter((d) => d.owner !== p && this.canHurt(p, d)).map((d) => ({ player: d, pos: d.pos, crouch: false }));
+    return decoys.concat(this.bugs.targetsFor(p));
   }
 
   hitDecoy(d, attacker, dmg) {
@@ -1646,6 +1701,11 @@ export class Room {
     for (const d of [...this.decoys.values()]) if (now >= d.until) this.removeDecoy(d);
     if (this.state === 'playing') this.updateDrops(now);
     if (this.state === 'playing') this.items?.update(now);
+    if (this.state === 'playing') this.bugs.update(now, 1 / SERVER_TICK_RATE);
+    if (this.state === 'playing') this.replay.record(now);
+    if (this.zombie) this.zombie.update(now);
+    if (this.state === 'ended') return; // enfeksiyon maçı bitirmiş olabilir
+    if (this.state === 'ended') return; // böcek ısırığı maçı bitirmiş olabilir
     if (this.gx) this.gx.tick(now, prevTick);
     if (this.state === 'ended') return; // düzenek maçı bitirmiş olabilir
     if (this.state === 'playing' && this.map.water) this.updateWater(now);
@@ -1663,6 +1723,7 @@ export class Room {
       tl: Math.min(this.timeLimit, Math.max(0, this.matchEnd - now)),
       cd: Math.max(0, this.countdownEnd - now),
       s: [this.scores.red, this.scores.blue],
+      z: this.zombie ? this.zombie.left(now) : undefined,
       f: this.flags ? this.flagSnapshot() : undefined,
       p: [...this.players.values()].map((p) => [
         p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2]), r3(p.yaw), r3(p.pitch),
@@ -1700,6 +1761,7 @@ export class Room {
     this.grenades.length = 0;
     this.clouds.length = 0;
     this.decoys.clear();
+    this.bugs.clear();
     const { red, blue } = this.scores;
     let winner = red > blue ? 'red' : blue > red ? 'blue' : 'draw';
     let winnerId = null;
@@ -1716,20 +1778,77 @@ export class Room {
       winner = top[0] && top[0].kills > 0 && !(top[1] && top[1].score === top[0].score && top[1].kills === top[0].kills) ? 'ffa' : 'draw';
       winnerId = winner === 'ffa' ? top[0].id : null;
     }
+    if (this.zombie) winner = this.zombie.humans.length > 0 ? 'red' : 'blue'; // insan kaldıysa insanlar kazanır
     console.log(`[room ${this.code}] maç bitti: ${winner} (${red}-${blue})`);
+    const bestKill = this.replay.result();
     this.drops.clear();
     this.items?.stop();
     this.emit(MSG.MATCH_END, {
       winner, winnerId, mode: this.mode, scores: this.scores, players: [...this.players.values()].map((p) => p.info()), awards: this.awards(),
+      best: bestKill,
     });
+    this.openMapVote();
     for (const p of this.players.values()) {
       p.alive = false;
       p.ready = p.isBot; // botlar hep hazır
     }
     this.broadcastRoom();
     this.endTimer = setTimeout(() => {
+      this.closeMapVote();
       this.state = 'lobby';
+      this.zombie = null;
+      if (this.zombieMode) this.assignTeams(); // zombiler lobide yine insan
+      for (const p of this.players.values()) p.zombie = false;
       this.broadcastRoom();
-    }, MATCH.END_SCREEN);
+    }, MATCH.END_SCREEN + (bestKill ? REPLAY.PLAY : 0));
   }
+
+  // ---------------- Harita oylaması ----------------
+
+  /** Maç sonu: az önce oynanan harita + bu moda uyan rastgele iki harita oylamaya açılır */
+  openMapVote() {
+    const others = MAP_IDS.filter((m) => m !== this.mapId && mapFits(m, this.mode));
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    const options = [this.mapId, ...others].slice(0, MAP_VOTE.OPTIONS);
+    if (options.length < 2) return; // seçenek yok (uygun tek harita varsa)
+    this.mapVote = { options, votes: new Map() };
+    this.sendMapVote();
+  }
+
+  sendMapVote(extra = {}) {
+    const v = this.mapVote;
+    if (!v) return;
+    const c = v.options.map((m) => [...v.votes.values()].filter((x) => x === m).length);
+    this.emit(MSG.MAP_VOTE, { o: v.options, c, ...extra });
+  }
+
+  /** Oyuncu bir haritaya oy verdi (fikrini değiştirebilir) */
+  onMapVote(id, mapId) {
+    const p = this.players.get(id);
+    const v = this.mapVote;
+    if (!p || p.isBot || !v || this.state !== 'ended' || typeof mapId !== 'string' || !v.options.includes(mapId)) return;
+    v.votes.set(id, mapId);
+    this.sendMapVote();
+  }
+
+  /** Oylama bitti: en çok oy alan harita (eşitlikte rastgele, oy yoksa değişmez) */
+  closeMapVote() {
+    const v = this.mapVote;
+    if (!v) return;
+    this.mapVote = null;
+    const count = new Map();
+    for (const m of v.votes.values()) count.set(m, (count.get(m) ?? 0) + 1);
+    const most = Math.max(0, ...count.values());
+    if (most === 0) return;
+    const top = v.options.filter((m) => count.get(m) === most);
+    const win = top[Math.floor(Math.random() * top.length)];
+    this.mapVote = v; // son durumu (kazananla) yollamak için
+    this.sendMapVote({ done: 1, w: win });
+    this.mapVote = null;
+    if (mapFits(win, this.mode)) this.mapId = win;
+  }
+
 }

@@ -12,6 +12,7 @@ export class Player {
     this.spawnedAt = 0;
     this.fired = false; // doğduktan sonra ateş etti mi (silah değiştirme süresi için)
     this.ready = false;
+    this.zombie = false; // zombi modunda zombi mi
     this.resetStats();
     this.isBot = !!socket.isBot;
     this.bot = null; // BotBrain (botsa)
@@ -173,6 +174,7 @@ export class Player {
     return {
       id: this.id, name: this.name, team: this.team, char: this.char, ready: this.ready, kills: this.kills, deaths: this.deaths,
       assists: this.assists, tks: this.tks, score: this.score, hs: this.hs, caps: this.caps, revenges: this.revenges, level: this.level, bot: this.isBot,
+      z: this.zombie ? 1 : 0,
     };
   }
 }

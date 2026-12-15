@@ -75,6 +75,8 @@ export class Weapon {
     this.buildGrenade("flash", "#e9ecef");
     this.buildGrenade("frost", "#7fd3f5");
     this.buildGrenade("decoy", "#f4a261");
+    this.buildBug();
+    this.buildGrenade("bouncer", "#ff4fa3");
     this.buildBow();
     this.computeAdsHeights();
     this.hand = 1; // 1 sağ el, -1 sol el
@@ -360,9 +362,12 @@ export class Weapon {
 
   buildGrenade(id, color) {
     const m = this.model(id);
-    if (id === "he")
+    const round = id === "he" || id === "bouncer";
+    if (round) {
       m.add(new THREE.SphereGeometry(0.055, 12, 10), color, 0, 0.02, -0.02);
-    else
+      // Zıplayan bomba: lastik top gibi sarı şerit
+      if (id === "bouncer") m.add(new THREE.TorusGeometry(0.056, 0.008, 6, 20), "#ffd23f", 0, 0.02, -0.02, Math.PI / 2);
+    } else
       m.add(
         new THREE.CylinderGeometry(0.045, 0.045, 0.13, 12),
         color,
@@ -370,17 +375,35 @@ export class Weapon {
         0.03,
         -0.02,
       );
-    m.add(B(0.02, 0.03, 0.02), "#6c757d", 0, id === "he" ? 0.09 : 0.11, -0.02); // tapa
+    m.add(B(0.02, 0.03, 0.02), "#6c757d", 0, round ? 0.09 : 0.11, -0.02); // tapa
     m.add(
       new THREE.TorusGeometry(0.018, 0.005, 6, 12),
       "#ffd23f",
       0.025,
-      id === "he" ? 0.1 : 0.12,
+      round ? 0.1 : 0.12,
       -0.02,
       0,
       Math.PI / 2,
     );
     m.add(B(0.09, 0.08, 0.1), SKIN, 0, -0.04, 0.05);
+    this.sleeves.push(
+      m.add(B(0.1, 0.1, 0.26), TEAM_INFO.red.color, 0.02, -0.07, 0.24, 0.2),
+    );
+    m.group.position.set(-0.02, 0.06, 0);
+  }
+
+  /** Böcek: avuçta kıpırdayan yeşil kabuklu böcek (CHAOS haritasında yerden toplanır) */
+  buildBug() {
+    const m = this.model("bug");
+    const shell = m.add(new THREE.SphereGeometry(0.05, 12, 8), "#3f8f3a", 0, 0.035, -0.03);
+    shell.scale.set(1, 0.6, 1.35);
+    m.add(new THREE.SphereGeometry(0.025, 8, 6), "#2b2118", 0, 0.035, -0.1);
+    for (const sx of [-1, 1]) {
+      m.add(new THREE.SphereGeometry(0.009, 6, 5), "#ffffff", sx * 0.012, 0.047, -0.12);
+      m.add(new THREE.SphereGeometry(0.011, 6, 5), "#c7f9cc", sx * 0.02, 0.064, -0.02);
+      for (let i = 0; i < 3; i++) m.add(B(0.05, 0.008, 0.008), "#2b2118", sx * 0.05, 0.02, -0.06 + i * 0.03, 0, 0, sx * -0.35);
+    }
+    m.add(B(0.09, 0.08, 0.1), SKIN, 0, -0.03, 0.05);
     this.sleeves.push(
       m.add(B(0.1, 0.1, 0.26), TEAM_INFO.red.color, 0.02, -0.07, 0.24, 0.2),
     );

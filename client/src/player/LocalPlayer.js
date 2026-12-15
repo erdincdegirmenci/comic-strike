@@ -9,6 +9,7 @@ const C_CENTER = PLAYER.CROUCH_HEIGHT / 2;
 const C_HALF = PLAYER.CROUCH_HEIGHT / 2 - PLAYER.RADIUS;
 const _up = { x: 0, y: 1, z: 0 };
 const BASE_SENS = 0.0022;
+const SEP_SPEED = 6; // iç içe kalınca saniyede en fazla bu kadar metre dışarı itilir
 
 /**
  * Yerel oyuncu: Rapier kinematik karakter kontrolcüsü ile hareket.
@@ -51,6 +52,29 @@ export class LocalPlayer {
     this.hook = null; // kancayla çekiliyorsa {p, until, best, stuck}
     this.hookFlight = false; // kancadan ayrıldı, henüz yere inmedi (düşme hasarı yok)
     this.onHookEnd = null;
+    // Başka bir oyuncunun gövdesiyle iç içe kalınca Game.updateBodies doldurur: {x, z} dışarı yönü, depth ne kadar iç içe
+    this.sep = { x: 0, z: 0, depth: 0 };
+  }
+
+  /**
+   * İç içe kaldığımız oyuncudan ayrıl: ona doğru giden hızı sil ve (duvarlara çarparak) dışarı it.
+   * Böylece yürüyerek ya da kancayla rakibin içinden geçilemez.
+   */
+  applySeparation(desired, dt) {
+    const s = this.sep;
+    if (!(s.depth > 0)) return;
+    const v = this.velocity;
+    const into = v.x * s.x + v.z * s.z;
+    if (into < 0) {
+      v.x -= into * s.x;
+      v.z -= into * s.z;
+      desired.x -= into * s.x * dt;
+      desired.z -= into * s.z * dt;
+    }
+    const push = Math.min(s.depth, SEP_SPEED * dt);
+    desired.x += s.x * push;
+    desired.z += s.z * push;
+    s.depth = 0;
   }
 
   /**
@@ -106,6 +130,7 @@ export class LocalPlayer {
     this.crouchT = 0;
     this.collider.setTranslation({ x: p[0], y: p[1] + CENTER, z: p[2] });
     this.velocity.set(0, 0, 0);
+    this.sep.depth = 0;
     this.landed = 0;
     this.padFlight = false;
     this.hookFlight = false;
@@ -302,6 +327,7 @@ export class LocalPlayer {
       y: this.velocity.y * dt,
       z: this.velocity.z * dt,
     };
+    this.applySeparation(desired, dt);
     this.kcc.computeColliderMovement(this.collider, desired);
     const mv = this.kcc.computedMovement();
     const t = this.collider.translation();

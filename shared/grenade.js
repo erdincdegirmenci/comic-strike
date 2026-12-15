@@ -28,8 +28,11 @@ export function throwVelocity(dir, charge = 1) {
   return [dir[0] * s, dir[1] * s + up, dir[2] * s];
 }
 
-/** Tek sabit adım (GRENADE.STEP). g = { p:[x,y,z], v:[x,y,z] } yerinde güncellenir. Bir yere çarptıysa true döner. */
-export function stepGrenade(g, solids) {
+/**
+ * Tek sabit adım (GRENADE.STEP). g = { p:[x,y,z], v:[x,y,z] } yerinde güncellenir. Bir yere çarptıysa true döner.
+ * bounce: sekme katsayısı (zıplayan bomba daha yüksek). Gerçek (sert) her sekmede g.bounces bir artar.
+ */
+export function stepGrenade(g, solids, bounce = GRENADE.BOUNCE) {
   const dt = GRENADE.STEP;
   let hit = false;
   g.v[1] -= GRENADE.GRAVITY * dt;
@@ -43,16 +46,19 @@ export function stepGrenade(g, solids) {
     if (a === 1 && g.v[1] < 0) {
       // Yere çarptı
       if (g.v[1] < -1.5) {
-        g.v[1] = -g.v[1] * GRENADE.BOUNCE;
-        g.v[0] *= GRENADE.FRICTION;
-        g.v[2] *= GRENADE.FRICTION;
+        g.bounces = (g.bounces ?? 0) + 1;
+        g.v[1] = -g.v[1] * bounce;
+        const fr = bounce > GRENADE.BOUNCE ? 0.92 : GRENADE.FRICTION; // zıplayan bomba yerde de az yavaşlar
+        g.v[0] *= fr;
+        g.v[2] *= fr;
       } else {
         g.v[1] = 0;
         g.v[0] *= 0.9; // yuvarlanma sürtünmesi
         g.v[2] *= 0.9;
       }
     } else {
-      g.v[a] = -g.v[a] * GRENADE.BOUNCE;
+      if (Math.abs(g.v[a]) > 1.5) g.bounces = (g.bounces ?? 0) + 1;
+      g.v[a] = -g.v[a] * bounce;
     }
   }
   return hit;

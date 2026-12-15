@@ -66,6 +66,11 @@ export const MSG = {
   GUN: 'gun', // {loadout, ammo, reserve, nades, level}: Silah Yarışı'nda yeni silah
   SPING: 'sping', // sunucunun ping ölçümü (ack ile)
   MAP_STATE: 'map_state', // {emp, ew, wake, tur:{hp,down,team,by,left,aim}, gl:[kırık cam], holo}: harita düzenekleri
+  MAP_VOTE: 'map_vote', // istemci → sunucu: 'mapId' oy · sunucu → istemci: {o:[harita], c:[oy sayısı], done?, w?}
+  INFECT: 'infect', // {id, first?, last?}: zombi modu: oyuncu zombi oldu / ilk zombiler / son insan
+  BUG: 'bug', // {id, o, tm, p, yaw, hp}: böcek yere indi (CHAOS haritası)
+  BUGS: 'bugs', // {b: [[id, x, y, z, yaw], ...]} böceklerin konumu (10 Hz)
+  BUG_END: 'bug_end', // {id, by, p}: böcek öldü (by: öldüren, null: süresi doldu)
   ROBOTS: 'robots', // {r: [[id, x, z, yaw, hp], ...]} alarm robotları (10 Hz)
   ROCKET: 'rocket', // {g, p:[x,y,z], v:[x,y,z]}: güdümlü roketin güncel konumu / hızı
   ARROWS: 'arrows', // {a:[normal, alevli, zehirli], kill?:1}: ok sayıları (öldürme ödülü)

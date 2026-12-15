@@ -30,7 +30,7 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `room_state` | `{code, hostId, state, isPublic, scores, minPlayers, maxPlayers, maxPerTeam, players:[{id,name,team,ready,kills,deaths}]}` |
 | `notice` | metin (ör. "Herkes hazır değil.") |
 | `match_start` | `{map, roster, scores, scoreLimit, timeLeft, countdown}` |
-| `snapshot` | 20/sn: `{t, st, tl, cd, s:[red,blue], p:[[id,x,y,z,yaw,pitch,hp,alive,flags,rtt,kills,deaths,weaponIndex,assists,revenges,level], ...]}` |
+| `snapshot` | 20/sn: `{t, st, tl, cd, s:[red,blue], h?:[tutanTakım(-1 boş), çekişmeli], p:[[id,x,y,z,yaw,pitch,hp,alive,flags,rtt,kills,deaths,weaponIndex,assists,revenges,level], ...]}` |
 | `respawn` | `{id, p, yaw, life, ammo:{rifle,awp}, reserve:{rifle,awp}, nades:{he,smoke}, pr}` — `pr`: kalan doğuş koruması (ms). Snapshot bayraklarında `32` = korumalı |
 | `correction` | `{p, l}`: sunucu hareketini kabul etmedi, bu konuma dön |
 | `shot` | `{id, o, e, w}`: başka bir oyuncu ateş etti (iz ve ses için) |
@@ -49,7 +49,12 @@ Mesaj isimleri `shared/protocol.js` içindedir.
 | `loadout` | `{loadout, ammo, nades, now, pick?}`: silah seçimi kaydedildi (`now` = hemen uygulandı). `pick`: yerden silah / bomba toplandı (CHAOS haritası) |
 | `drop` | `{id, p, k?, w?, r?}`: yerde eşya belirdi. `k`: yok = mermi kutusu · `hp` · `hp2` büyük can · `armor` · `w` silah/bomba (`w` silah id, `r:1` nadir) · `pu` güçlendirme (`w`: `speed`/`shield`/`dd`/`radar`) · `barrel` dolu varilin lambası |
 | `pickup` | `{id, by}`: eşya alındı / kaybolduysa `by:null`. Toplayana ek bilgi: `hp`, `reserve`, `ar` (zırh), `pu` + `ms`, `w` |
-| `match_end` | `{winner, scores, players}` |
+| `map_vote` | `{o:[harita], c:[oy], done?, w?}`: maç sonu harita oylaması (istemci oyu: `map_vote` 'haritaId') |
+| `infect` | `{id, first?, last?}`: zombi modu: oyuncu zombi oldu / ilk zombiler / son insan |
+| `bug` | `{id, o, tm, p, yaw, hp}`: böcek yere indi (Kaos haritası; `o` atan oyuncu) |
+| `bugs` | `{b:[[id, x, y, z, yaw], ...]}`: böceklerin konumu (10 Hz) |
+| `bug_end` | `{id, by, p}`: böcek öldü (`by`: öldüren, `null`: süresi doldu) |
+| `match_end` | `{winner, scores, players, awards, best}`: `best` maçın en iyi öldürmesinin tekrarı (yoksa `null`): `{k, v, kn, vn, kc, vc, kt, vt, w, h, d, mk, rv, score, frames: [[ms, katil[8], kurban[8]], ...]}`; kare: `[x, y, z, yaw, pitch, flags, silahIndeksi, canlı]`, `ms` öldürmeye göre |
 | `sping` | ack ile ping ölçümü |
 
 ## Oda durumları

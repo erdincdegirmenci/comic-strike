@@ -1,6 +1,6 @@
 # COMIC STRIKE WEB
 
-Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı ve Silah Yarışı modları; 9 harita, 21 silah ve bomba, pratik botları, oda kodu ile lobi, sunucu doğrulamalı hasar ve skor.
+Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı ve Zombi modları; 11 harita, 24 silah ve bomba, maç sonu en iyi öldürme tekrarı, yerden toplanan eşyalar, pratik botları, oda kodu ile lobi, sunucu doğrulamalı hasar ve skor.
 
 ![Şehir Arenası](docs/images/sehir-arenasi.jpg)
 
@@ -30,18 +30,24 @@ Sunucunun ayakta olup olmadığını şuradan görebilirsin: https://comic-strik
 | **NEO-İST Fabrika:** yürüyen bantlar, robot kollar, uyuyan dev mech, portallar ve taret | **NEO-İST Fabrika:** üretim hatası alarmı, fabrikadan çıkan robotlar ve lazer kapı |
 | ![NEO-İST Fabrika: çatılar](docs/images/neo-ist-cati.jpg) | ![NEO-İST Fabrika: gece](docs/images/neo-ist-gece.jpg) |
 | **NEO-İST Fabrika:** kule çatısından cam köprü ve neon şehir | **NEO-İST Fabrika:** gece çökünce yanan sokak lambaları |
+| ![Kaos: genel](docs/images/chaos-genel.jpg) | ![Kaos: kule](docs/images/chaos-kule.jpg) |
+| **Kaos (CHAOS INDUSTRIAL ARENA):** endüstriyel tesis, konteynerler, merkez platform | **Kaos:** keskin nişancı kulesi ve yük asansörü |
 
 ## Öne çıkanlar
 
 - **Çizgi roman görünümü:** toon gölgelendirme, el çizimi konturlar, kâğıt dokusu, KAPOW! / BLAM! yazıları, mürekkep lekeleri.
-- **5 oyun modu:** Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı.
-- **9 harita:** şehirden uzay istasyonuna, havuz partisinden dev bir çocuk odasına ve neon bir robot fabrikasına.
+- **6 oyun modu:** Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı, Zombi.
+- **Harita oylaması:** maç sonunda sıradaki harita için az önce oynanan harita ve moda uyan iki harita arasından oy verilir.
+- **En iyi öldürme tekrarı:** maç bitince maçın en gösterişli öldürmesi sinematik kamerayla, öldürme anında ağır çekimle yeniden oynatılır.
+- **11 harita:** şehirden uzay istasyonuna, havuz partisinden dev bir çocuk odasına, neon bir robot fabrikasına ve eşya toplanan endüstriyel Kaos arenasına.
+- **Kaos haritası (CHAOS INDUSTRIAL ARENA):** yerden silah, bomba, can, zırh, mermi ve güçlendirme (hız, enerji kalkanı, çift hasar, radar) toplanır; vurulunca zincirleme patlayan variller; rakibi kovalayıp ısıran **böcek**.
 - **NEO-İST Fabrika (bilim kurgu):** iki katlı neon mahalle; yürüyen bantlar, inen robot kollar, maçın son dakikasında uyanan dev mech, asansörler, kargo drone'ları, çatılar arası uçan arabalar, çatıya ışınlayan portallar, lazer kapılar, hacklenebilir taret ve hologram panolar, bombayla kırılan cam köprüler, can kutusu düşüren otomatlar ve ışıkları söndüren EMP. Maç ilerledikçe gece çöker; arada bir **üretim hatası alarmı** çalar ve fabrikadan herkese ateş eden robotlar çıkar (vurulunca mermi kutusu düşürürler).
-- **21 silah ve bomba:** tüfekler, pompalı, bazuka, AWP, alev silahı, dondurucu, tabancalar, bıçak, mayın, molotof, flaş, sahte kopya ve daha fazlası.
+- **24 silah ve bomba:** tüfekler, pompalı, bazuka, AWP, alev silahı, dondurucu, tabancalar, bıçak, yay, mayın, molotof, flaş, sahte kopya, zıplayan bomba, böcek ve daha fazlası.
 - **Kanca (F):** çatılara ve raflara fırlayıp tırman.
 - **Vuruş bölgeleri:** kafaya vuruş çok daha fazla, bacağa daha az hasar verir.
 - **Pratik botları:** sunucuda çalışır, yol bulur, ateş eder, bomba atar, zıplama pedi kullanır, Bayrak Kap'ta saldırır ve savunur.
 - **Sunucu doğrulamalı:** hasar, ölüm, skor ve atışlar sunucuda hesaplanır (gecikme telafisiyle).
+- **Oyuncular katı:** rakibin ya da arkadaşının içinden yürüyerek veya kancayla geçilemez; iç içe kalınca oyun seni nazikçe dışarı iter.
 
 ## Gereksinimler
 
@@ -68,7 +74,7 @@ Ana menünün yanında **AÇIK ODALAR** listesi var: aktif odalar (mod, harita, 
 ### Tek başına pratik (botlarla)
 
 Lobide host olarak **+ BOT EKLE** düğmesine bas; her basışta az kalabalık takıma bir bot eklenir (en fazla 8 oyuncu). **− BOT ÇIKAR** ile çıkarırsın.
-Botlar sunucuda çalışır: haritada yol bulur (A\*), gördüğü rakibe ateş eder; Bayrak Kap modunda bir kısmı saldırır, bir kısmı üssü korur. Her bot rastgele silahlarla gelir, silahına göre mesafe ayarlar (pompalıyla yaklaşır, AWP ile uzak durur), arada bomba ya da sahte kopya atar, zıplama pediyle yukarı çıkıp çatıdan aşağı atlayabilir.
+Botlar sunucuda çalışır: haritada yol bulur (A\*), gördüğü rakibe ateş eder; Bayrak Kap modunda bir kısmı saldırır, bir kısmı üssü korur. Zombi modunda zombi botlar pençeleriyle insanları kovalar. Her bot rastgele silahlarla gelir, silahına göre mesafe ayarlar (pompalıyla yaklaşır, AWP ile uzak durur), arada bomba ya da sahte kopya atar, zıplama pediyle yukarı çıkıp çatıdan aşağı atlayabilir.
 
 Eski yöntem (ayrı süreçte basit test botları) hâlâ çalışır: `npm run bots -- ODAKODU 3`
 
@@ -129,6 +135,7 @@ Sen **http://localhost:3000**, arkadaşların **http://BILGISAYAR_IP:3000** adre
 | **Herkes Tek** (FFA) | Takım yok, herkes herkese rakip; oyuncu puanı bitiş puanına ilk ulaşan kazanır. Her öldürmede **+25 can** (100'ü geçmez) ve öldürdüğün silaha **+1 şarjör**. Şarjör hiç tamamen bitmez. |
 | **Ölüm Yarışı** | Seçilen öldürme sayısına (varsayılan 30, 10–100 arası) ilk ulaşan takım kazanır. Sadece rakip öldürmek sayılır; takım arkadaşını öldürmek takımdan 1 öldürme düşer. |
 | **Silah Yarışı** | Takım yok. Herkes aynı silahla başlar; o silahla her öldürmede sıradaki silaha geçilir (12 seviye: INK-47 → STREAK-4 → BUZZ-5 → THUNDER → KA-CHUNK → BAZOOKA → AWP → DRAGON → SIXER → HAND CANNON → POPGUN → bıçak). Son seviyede bıçakla öldüren kazanır. Bıçakla vurulan **bir seviye geri düşer**. Silah seçimi yoktur, yedek mermi bitmez. Süre dolarsa en yüksek seviyedeki kazanır. |
+| **Zombi** | Herkes **insan** (kırmızı) başlar. Maç başladıktan 10 sn sonra her 4 oyuncudan biri (en az 1) **zombi** (mavi, yeşil tenli, kırmızı gözlü) olur. Zombilerin sadece pençesi (bıçak) var: 1,5 kat hasar, 250 can (ilk zombiler 400), %15 hızlı; 3 sn hasar almazsa can yeniler, silah toplayamaz. **Zombinin öldürdüğü insan zombi olur** (enfeksiyon başladıktan sonra nasıl ölürse ölsün zombi olarak doğar). Son insan herkese duyurulur. Süre bittiğinde bir insan bile hayattaysa **İNSANLAR**, insan kalmazsa **ZOMBİLER** kazanır. Skor çubuğu kalan insan ve zombi sayısını gösterir; puan sınırı yoktur, sadece süre seçilir. |
 
 Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **süreyi** (varsayılan 8 dk) seçer; hangisine önce ulaşılırsa maç biter (Silah Yarışı'nda puan sınırı yerine 12 seviye vardır).
 
@@ -144,9 +151,18 @@ Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **sü
 | **SIFIR YERÇEKİMİ** | Hepsi | Düşük yerçekimli uzay istasyonu (zıplama ~2 kat yüksek). **A:** kontrol merkezi, **B:** reaktör odası (reaktörün etrafında halka iskele), **orta:** kurşun geçirmez cam koridor; yaşam modülü, laboratuvar, itme pedleri |
 | **OFİS** | Hepsi | Gerçek bir ofisten esinli: iki takımın açık ofis salonu (masa adaları, bölme panolar, tuğla duvar ve perdeli pencereler, arkada arşiv odası ve cam toplantı odalı asma kat). İki salonun arasındaki geçidin iki yanında cam duvarlı toplantı odaları. Salon kapıları uzun koridora açılır; karşıda tek kapılı ortak mutfak (tezgâh, langırt, masa tenisi, PS5 bağlı TV ve kanepeler). Mutfaktan gri tenteli verandaya ve binayı çevreleyen beton bahçeye çıkılır; koridor binadan dışarı uzayıp danışmalı geniş giriş holüne ulaşır (tek giriş kapısı, holde boydan boya turnike), kapının önünde, binanın doğusu boyunca tek sıra park edilmiş arabalar ve ağaç sırasıyla geniş beton otopark; dış yolların hepsi beton. Ofis duvarlarında kırılabilir cam pencereler (mermi ve patlamayla kırılır), mutfağın ucundaki dış merdivenle çıkılan klima üniteli çatı; maç ilerledikçe gece çöker, ara ara elektrik kesilir (lambalar ve monitörler söner, acil durum ışıkları yanar); koridorun kapalı ucunda kahve ve yiyecek otomatı |
 | **OKÇULAR VADİSİ** | Silah Yarışı hariç hepsi | **Sadece YAY + bıçak, bomba yok.** Sonbaharda ortaçağ vadisi: her takımın üssünde arkadan merdivenle çıkılan iki taş kule (tepedeki siper bel hizasında, 1 m: kuleden dibe yakın yerler de görünür), kuleler arasında mazgallı sur, çadırlı okçu kampı, nişan tahtaları; ortada tepecikler, yıkık kemer, ahşap gözcü iskelesi, devrik araba ve sonbahar ağaçları; vadiyi kesen sığ dere (içinde az az can kaybedilir) ve üç köprü |
+| **KAOS** (CHAOS INDUSTRIAL ARENA) | Hepsi | Terk edilmiş askeri endüstri tesisi, 6 bölge: **merkez arena** (nadir silahlı yükseltilmiş platform, zıplama pedleri), **konteyner deposu** (üst üste yığınlar, içinden geçilen konteyner), **araştırma laboratuvarı** (cam bölmeli bina), **keskin nişancı kulesi** (7 m, merdiven + yük asansörü), **kontrol merkezi** (radar), **yer altı tünelleri**. Haritada **toplanabilir eşyalar** ve **patlayıcı variller** var (aşağıda) |
 | **DEV ODA** | Sadece Herkes Tek ve Silah Yarışı | Minicik oyuncular dev bir çocuk odasında: masa, iki katlı kitaplık, altına saklanılan yatak ve kanepe, oyuncak kale, karton kutu kalesi, **hareket eden oyuncak tren**, trambolinler |
 
 **Oyuncak tren:** dev masanın altındaki düz rayda iki durak arasında gidip gelir, uçlarda 5 sn bekler. Yan kapılardan vagona binilir; tren seni taşır. Ayakta pencereden görüp ateş edebilirsin (vurulabilirsin de), çömelince duvarın arkasında tamamen saklanırsın. Mayın ve sahte kopya trenin üstünde durmaz.
+
+**Kaos haritasındaki eşyalar** (üstünden geçince alınır, bir süre sonra aynı yerde yeniden çıkar):
+
+- **Silah / bomba:** aynı türdeki yuvana geçer (ana silah, tabanca ya da bomba); ölünce topladığın silah yere düşer, doğunca kendi seçimine dönersin. Merkez platformda nadir silah (bazuka, AWP, alev, dondurucu) çıkar.
+- **Can** (+25 / +60), **zırh** (+50, hasarın yarısını karşılar, en fazla 100), **mermi kutusu**.
+- **Güçlendirmeler:** HIZ (10 sn, %35 hızlı), ENERJİ KALKANI (10 sn, alınan hasar %30'a iner), ÇİFT HASAR (12 sn), RADAR (9 sn, yakındaki rakipler işaretlenir).
+- **Patlayıcı variller:** vurunca ya da patlamaya yakalanınca KABOOM gücünde patlar, yakındaki variller de zincirleme patlar; 25 sn sonra yeniden dolar.
+- **Böcek** (yeşil kabuklu, 5 noktada çıkar): alan **2 hak** kazanır. Atınca yere iner ve **sadece yerde yürüyerek** 28 m içindeki en yakın (görünen) rakibe koşar; değince saniyede ~1,4 kez **5–10 can** alır. **40 canı** vardır: rakipler vurarak (mermi, saçma, ok, bıçak, patlama) öldürebilir. 25 sn sonra kendiliğinden ölür; aynı anda en fazla 3 böceğin olur. Senin / takımının böceği yeşil, rakibinki kırmızı benekli mor görünür.
 
 Sadece AWP olan haritalarda ve Okçular Vadisi'nde maç başında silah seçme ekranı açılmaz. Takımlı bir moddayken Dev Oda seçilince mod kendiliğinden Herkes Tek olur.
 
@@ -168,7 +184,7 @@ Her oyuncu bir ana silah, bir tabanca ve bir bomba seçer (**B** tuşu ya da ma�
 | **STREAK-4** | Karabina | 20 / 64 / 14 | 30 + 90 | İsabetli, hızlı |
 | **BUZZ-5** | Hafif makineli | 15 / 42 / 11 | 30 + 120 | Çok hızlı ateş, hızlı koşu |
 | **THUNDER** | Ağır makineli | 23 / 60 / 16 | 100 + 200 | Uzun şarjör değiştirme, yavaş |
-| **KA-CHUNK** | Pompalı | 9 saçma × 13 | 6 + 24 | Yakında öldürür, 6 m'den sonra hasar düşer |
+| **KA-CHUNK** | Pompalı | 9 saçma × 16 (en fazla 144; 3 m içinde ×1,25) | 6 + 24 | 6 m içinde gövdeye tek atış; saçmalar kalın olduğu için yakında ıskalamak zor; 6 m'den sonra hasar düşer, 22 m'de %25 |
 | **BAZOOKA** | Roketatar | 130 patlama, 5 m alan | 1 + 3 | Roket ilk çarptığı yerde patlar; atana da zarar verir |
 | **AWP** | Keskin nişancı | 85 / 170 / 60 | 5 + 20 | Kafaya tek atış; 2 seviye dürbün; dürbünle dururken sapma yok |
 | **DRAGON** | Alev silahı | saniyede 60 (7 m) | 60 + 120 | Menzildeki herkesi yakar, duvar arkasını etkilemez |
@@ -206,6 +222,7 @@ Basılı tut: ne kadar uzun tutarsan o kadar uzağa atılır; atış yolu ekrand
 | Bomba | Etki |
 | --- | --- |
 | **KABOOM** | Patlayıcı: 112 hasar, 7 m alan, duvar arkasını etkilemez |
+| **BOING** | Zıplayan bomba (2 adet): duvarlardan ve yerden neredeyse hız kaybetmeden seker; **3. sert sekmede** ya da en geç 3,2 sn'de patlar (95 hasar, 5,5 m alan). Köşe arkasındaki rakibe sektirilerek atılır; atış yolu sekmeleriyle birlikte gösterilir |
 | **PUFF** | Sis: 16 sn görüş kapatır |
 | **STINKY** | Zehir: 10 sn zehirli bulut, içindekiler saniyede 10 can kaybeder |
 | **TIK-TAK** | Mayın (2 adet): yere oturunca 1,5 sn'de kurulur, rakip yaklaşınca 140 hasarla patlar; aynı anda en fazla 2 mayın, 90 sn sonra söner |
@@ -213,12 +230,15 @@ Basılı tut: ne kadar uzun tutarsan o kadar uzağa atılır; atış yolu ekrand
 | **FLASH** | Flaş (2 adet): patlamayı gören herkes (atan dahil) 3,5 sn'ye kadar kör olur; arkası dönük olan çok daha az etkilenir |
 | **BUZ KÜPÜ** | Dondurma: 4,5 m alandaki herkes (takım arkadaşı ve atan dahil) 3 sn donar, hasar yok |
 | **SAHTE KOPYA** | (2 adet) Düştüğü yerde senin kopyan dikilir (ismin, karakterin, silahın). Rakipleri kandırır; 40 canı vardır, 20 sn durur, aynı anda en fazla 2 |
+| **BÖCEK** | Seçim listesinde yok, **sadece Kaos haritasında yerden toplanır (2 hak)**. Yerde koşup en yakın rakibi kovalar, ısırdıkça 5–10 can alır; 40 canı var, vurularak öldürülür |
 
 ## Oyun içinde
 
 - **Seri öldürme duyuruları:** art arda öldürme (ikili, üçlü...), ölmeden seri (3, 5, 7, 10) ve 5+ serinin bitirilmesi herkese duyurulur.
 - **Ölüm kamerası:** ölünce kamera seni vuranın omzunun arkasına gider; silahı ve mesafe yazılır.
+- **En iyi öldürme tekrarı:** sunucu maç boyunca son birkaç saniyeyi kaydeder ve her öldürmeye puan verir (kafadan vuruş, uzak mesafe, art arda öldürme, intikam, bıçak, yay / böcek / zıplayan bomba, havadayken vurmak). Maç bitince en yüksek puanlı öldürme, katilin omzunun arkasından izlenir; öldürme anı ağır çekimdir, sonra kamera kurbana döner. Sonuç ekranındaki **▶ EN İYİ ÖLDÜRMEYİ TEKRAR İZLE** düğmesiyle yeniden izlenebilir.
 
+- **Harita oylaması:** maç sonu ekranında 3 harita kartı çıkar (biri az önce oynanan, ikisi bu moda uyan rastgele haritalar). Tıklayarak oy verilir (fikrini değiştirebilirsin); lobiye dönerken en çok oy alan harita seçilir. Eşitlikte rastgele, kimse oy vermezse harita değişmez. Host lobide yine değiştirebilir.
 - **İntikam:** bir rakip seni (sen onu hiç öldüremeden) 3 kez öldürürse **EZELİ DÜŞMAN** olur ve skor tablosunda ☠ ile işaretlenir. Onu öldürünce herkese **İNTİKAM!** duyurulur, +2 puan alırsın (Takım Savaşı'nda takıma da yazılır). Maç sonunda en çok intikam alana İNTİKAMCI ödülü.
 - **Puanlama:** öldürme +3, asist +1, ölüm −1. Asist: rakibi vurdun ama öldüremedin, rakip 5 saniye içinde başkasının elinden öldü.
 - **Öldürme akışı:** sağ üstte öldürenin silahının resmi; ölene son 5 saniyede hasar veren başka oyuncular da kendi silahlarıyla "+ isim" olarak yazılır. Kafadan vuruş ⌖ ile işaretlenir.
@@ -242,14 +262,29 @@ Haritalar kutu listelerinden oluşur (doğuş noktaları, bayrak üsleri, zıpla
 - `shared/maps.js`: Havuz Partisi, Buz Arenası, Hurdalık ve harita listesi
 - `shared/funmaps.js`: Nişancı Düellosu, Sıfır Yerçekimi
 - `shared/office.js`: Ofis
-
-**Dil:** Ayarlar → DİL / LANGUAGE (Türkçe / English). İlk açılışta tarayıcı diline göre seçilir. Yazılar `client/src/i18n.js` ile ekrana girerken çevrilir; sözlük `client/src/i18n_strings.js`.
 - `shared/toyroom.js`: Dev Oda
+- `shared/neoist.js`: NEO-İST Fabrika (düzenekleri `shared/gadgets.js`)
+- `shared/archery.js`: Okçular Vadisi
+- `shared/chaos.js`: Kaos (eşya değerleri `shared/pickups.js`, eşya sistemi `server/src/Pickups.js`, böcek `server/src/Bugs.js`)
+
+**Dil:** Ayarlar → DİL / LANGUAGE (Türkçe / English). İlk açılışta tarayıcı diline göre seçilir. Yazılar `client/src/i18n.js` ile ekrana girerken çevrilir; sözlük `client/src/i18n_strings.js`. Yeni bir yazı eklersen İngilizcesini de bu sözlüğe ekle.
 
 Sunucu ortam değişkenleri:
 
 - `PORT`: varsayılan 3000
 - `MIN_PLAYERS`: maçı başlatmak için en az oyuncu (varsayılan 1; gerçek maçlar için 4)
+- `MAX_ROOMS`: aynı anda açık olabilecek en fazla oda (varsayılan 50)
+- `ALLOWED_ORIGINS`: oyuna bağlanabilecek ek site adresleri, virgülle (ör. `https://oyunum.example.com`). Boşsa sadece oyunun kendi adresi bağlanabilir.
+
+## Güvenlik
+
+- **Sunucu her şeyi doğrular:** hasar, ateş hızı, mermi, bomba sayısı, hareket hızı ve harita sınırı sunucuda kontrol edilir; istemcinin söylediği yay germe oranı da geçen süreyle sınırlanır.
+- **Bağlantı koruması:** Socket.IO bağlantısı sadece oyunun kendi sayfasından açılabilir (başka bir site, ziyaretçinin tarayıcısı üzerinden LAN'daki sunucuna bağlanamaz); bir paket en fazla 32 KB olabilir.
+- **Flood koruması:** her bağlantı saniyede belli sayıda paket yollayabilir; aşanın paketleri yok sayılır, sürerse bağlantısı kesilir. Oda kurma / katılma arka arkaya yapılamaz; aynı anda en fazla `MAX_ROOMS` oda açılır.
+- **Şifreli odalar:** dakikada en fazla 5 yanlış şifre denenebilir.
+- **XSS yok:** isimler ve sohbet sunucuda temizlenir, istemci yazıları `textContent` ile basar (`innerHTML` kullanılmaz).
+- **HTTP başlıkları:** `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`; `X-Powered-By` kapalı.
+- Bağımlılıkları ara ara `npm audit` ile kontrol et.
 
 ## Yapı
 
@@ -280,10 +315,16 @@ Ayrıntılar: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/PROTOCOL.md]
 - [x] Phase 13: Silah seçimi, bombalar, mayın, molotof, pompalı, bazuka, vuruş bölgeleri
 - [x] Phase 14: Eğlence haritaları (sadece AWP haritaları, Sıfır Yerçekimi, Dev Oda)
 - [x] Phase 15: İntikam sistemi, Sahte Kopya, hareketli oyuncak tren, Silah Yarışı, gelişmiş botlar, görsel süslemeler
+- [x] Phase 16: NEO-İST Fabrika, Ofis, Okçular Vadisi (yay) haritaları, Türkçe / İngilizce dil desteği
+- [x] Phase 17: Kaos haritası, toplanabilir eşyalar ve variller, böcek, güçlü pompalı, katı oyuncu gövdeleri, güvenlik sıkılaştırması
+- [x] Phase 18: Maç sonu en iyi öldürme tekrarı, zıplayan bomba (BOING)
+- [x] Phase 19: Zombi modu, maç sonu harita oylaması
 
 ## Bilinen sınırlamalar
 
 - Sunucu hareket hızını ve harita sınırlarını kontrol eder, ama duvar içinden geçmeyi kontrol etmez.
 - Botlar merdiven kullanmaz ve yol planlamaları zemin katta yapılır; yukarı sadece zıplama pediyle çıkarlar.
 - Maç ortasında katılan oyuncu, süren sis bulutlarını görmez.
+- Oyuncuların birbirinin içinden geçmemesi istemcide sağlanır (sunucu kontrol etmez).
+- Botlar böceklere ateş etmez (ama böcekler botları ısırır).
 - Botlar kanca kullanmaz; bomba olarak mayın, sis ve zehir atmazlar (ama onlardan etkilenir).

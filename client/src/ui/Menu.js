@@ -82,6 +82,10 @@ export class Menu {
     this.preview = new WeaponPreview($('lo-canvas'));
     this.buildLoadout();
     this.game.onBuyMenu = () => this.openLoadout();
+    // Maç bitince açık duran duraklatma / silah seçimi ekranı kapansın (tekrar ve sonuç ekranı görünsün)
+    this.game.onMatchEndUi = () => {
+      if (['pause', 'loadout', 'settings', 'controls'].includes(this.current)) this.show('none');
+    };
     this.game.onLoadout = (d) => {
       const base = d.now ? 'Silahların eline verildi!' : 'Seçimin bir sonraki doğuşta geçerli olacak.';
       this.msg('loadout-msg', this.forceNote ? `${base} ${this.forceNote}` : base, false);
@@ -139,6 +143,7 @@ export class Menu {
           : w.kind === 'gun'
           ? `HASAR ${w.DAMAGE} · ŞARJÖR ${w.MAG_SIZE}+${w.RESERVE} · ${Math.round(60000 / w.FIRE_INTERVAL)} RPM`
           : w.id === 'he' ? `HASAR ${w.DAMAGE} · ${w.RADIUS} m`
+            : w.BOUNCES ? `HASAR ${w.DAMAGE} · ${w.BOUNCES}. SEKMEDE PATLAR · ${w.COUNT} ADET`
             : w.id === 'mine' ? `HASAR ${w.DAMAGE} · ${w.COUNT} ADET`
             : w.id === 'molotov' ? `${(w.DAMAGE_TICK * 1000) / w.TICK} HASAR/sn · ${w.DURATION / 1000} sn alev`
             : w.id === 'poison' ? `${(w.DAMAGE_TICK * 1000) / w.TICK} HASAR/sn · ${w.DURATION / 1000} sn` : `${w.DURATION / 1000} sn sis`;
@@ -175,6 +180,7 @@ export class Menu {
       : w.kind === 'gun'
       ? `HASAR ${w.DAMAGE} · KAFA ${Math.round(w.DAMAGE * w.HEADSHOT_MULT)} · BACAK ${Math.round(w.DAMAGE * DAMAGE_ZONE.LEG)} · ŞARJÖR ${w.MAG_SIZE} · YEDEK ${w.RESERVE} · ${Math.round(60000 / w.FIRE_INTERVAL)} RPM`
       : w.id === 'he' ? `HASAR ${w.DAMAGE} · ETKİ ALANI ${w.RADIUS} m · basılı tut, uzağa at`
+        : w.BOUNCES ? `Duvarlardan ve yerden seker · ${w.BOUNCES}. sert sekmede ya da ${w.FUSE / 1000} sn sonra patlar · HASAR ${w.DAMAGE} · ETKİ ALANI ${w.RADIUS} m · ${w.COUNT} ADET · köşe arkasına sektir`
         : w.id === 'molotov' ? `Çarptığı yerde ${w.DURATION / 1000} sn yanan ${w.RADIUS} m'lik alev · içindekiler saniyede ${(w.DAMAGE_TICK * 1000) / w.TICK} can kaybeder (sen de!)`
         : w.id === 'mine' ? `${w.COUNT} mayın · ${w.ARM / 1000} sn sonra kurulur · rakip ${w.TRIGGER} m yaklaşınca ${w.DAMAGE} hasarla patlar · ${w.LIFETIME / 1000} sn sonra söner`
         : w.id === 'poison' ? `${w.DURATION / 1000} sn zehirli sis · içindekiler saniyede ${(w.DAMAGE_TICK * 1000) / w.TICK} can kaybeder · basılı tut, uzağa at`
@@ -647,13 +653,23 @@ export class Menu {
       $('limit-score-desc').textContent = kind === 'flags'
         ? 'Bu kadar bayrak getiren takım kazanır'
         : kind === 'kills' ? 'Bu kadar rakip öldüren ilk takım kazanır'
-        : rs.mode === 'ffa' ? 'Oyuncu puanı · Öldürme +3 · Asist +1 · Ölüm −1' : 'Takım puanı · Öldürme +3 · Asist +1 · Ölüm −1';
+        : rs.mode === 'ffa' ? 'Oyuncu puanı · Öldürme +3 · Asist +1 · Ölüm −1'
+        : 'Takım puanı · Öldürme +3 · Asist +1 · Ölüm −1';
       $('limit-score').textContent = `${scoreVal} ${{ flags: 'BAYRAK', kills: 'ÖLDÜRME', score: 'PUAN' }[kind]}`;
       $('limit-time').textContent = `${rs.limits.time} DK`;
       for (const b of document.querySelectorAll('#limits-pick button')) b.disabled = !editable;
       for (const b of document.querySelectorAll('#limit-score-presets .preset')) b.classList.toggle('active', Number(b.dataset.value) === scoreVal);
       for (const b of document.querySelectorAll('#limit-time-presets .preset')) b.classList.toggle('active', Number(b.dataset.value) === rs.limits.time);
       $('limits-hint').textContent = isHost ? 'Puan ya da süre — hangisi önce gelirse' : 'Sınırları host seçer';
+      // Zombi: puan sınırı yok, sadece süre: süre biterken bir insan bile hayattaysa insanlar kazanır
+      if (rs.mode === 'zombie') {
+        $('limit-score-label').textContent = 'KAZANMA';
+        $('limit-score-desc').textContent = 'Süre bitince bir insan bile hayattaysa İNSANLAR, kimse kalmazsa ZOMBİLER kazanır';
+        $('limit-score').textContent = 'HAYATTA KAL';
+        for (const b of document.querySelectorAll('#limits-pick button')) {
+          if (b.dataset.action?.startsWith('limit-score')) b.disabled = true;
+        }
+      }
       // Silah Yarışı: bitiş sınırı sabit (bütün silahlar), sadece süre seçilir
       if (rs.mode === 'gun') {
         $('limit-score-label').textContent = 'SİLAH SAYISI';
@@ -672,9 +688,11 @@ export class Menu {
     ffBtn.classList.toggle('active', !!rs.ff);
     ffBtn.disabled = !isHost || rs.state !== 'lobby';
     // Herkes Tek: takım yok, herkes tek listede
-    const ffa = isSolo(rs.mode);
+    // Zombi modunda da lobide tek liste: herkes insan başlar, maçta biri zombi olur
+    const ffa = isSolo(rs.mode) || rs.mode === 'zombie';
     document.querySelector('#screen-lobby .teams').classList.toggle('ffa', ffa);
-    document.querySelector('#screen-lobby .team.red h3').textContent = ffa ? 'OYUNCULAR — HERKES HERKESE RAKİP' : 'RED TEAM';
+    document.querySelector('#screen-lobby .team.red h3').textContent = rs.mode === 'zombie'
+      ? 'OYUNCULAR — MAÇ BAŞLAYINCA BİRİ ZOMBİ OLUR' : ffa ? 'OYUNCULAR — HERKES HERKESE RAKİP' : 'RED TEAM';
     for (const team of ['red', 'blue']) {
       const list = $(`list-${team}`);
       list.replaceChildren();
