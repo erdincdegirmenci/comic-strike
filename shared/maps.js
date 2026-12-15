@@ -9,6 +9,7 @@ import { archeryMap } from "./archery.js";
 import { toyRoom } from "./toyroom.js";
 import { neoFactory } from "./neoist.js";
 import { chaosArena } from "./chaos.js";
+import { isSolo } from "./constants.js";
 
 /** Kutu ekleme yardımcıları ve hazır yapılar (kulübe, merdiven, duvar). */
 function builder(defaults = {}) {
@@ -1290,6 +1291,18 @@ export const MAPS = {
 };
 export const MAP_IDS = Object.keys(MAPS);
 export const DEFAULT_MAP = "city";
+
+/**
+ * Harita bu modda oynanabilir mi: sadece-takımsız haritalar takımlı modlarda, sabit silahlı (yay)
+ * haritalar Silah Yarışı'nda oynanmaz.
+ */
+export function mapFits(id, mode) {
+  const m = MAPS[id];
+  if (!m) return false;
+  if (m.ffaOnly && !isSolo(mode)) return false;
+  if (m.arsenal && mode === "gun") return false;
+  return true;
+}
 
 const solidCache = new Map();
 /** Haritanın katı kutuları (isabet testi ve bomba fiziği için) */

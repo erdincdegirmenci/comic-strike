@@ -91,17 +91,19 @@ export class Trajectory {
     solids = this.nearSolids(origin, solids);
     let n = 0;
     for (let i = 1; i <= steps; i++) {
-      stepGrenade(g, solids);
+      stepGrenade(g, solids, w.BOUNCE);
+      const last = w.BOUNCES && g.bounces >= w.BOUNCES; // zıplayan bomba bu sekmede patlar
       // İlk birkaç nokta kameraya çok yakın, atla
       if (i > 4 && i % DOT_EVERY === 0 && n < MAX_DOTS) {
         _m.makeTranslation(g.p[0], g.p[1], g.p[2]);
         this.dots.setMatrixAt(n++, _m);
       }
+      if (last) break;
     }
     this.dots.count = n;
     this.dots.instanceMatrix.needsUpdate = true;
 
-    const color = type === 'he' ? '#e63946' : type === 'poison' ? '#7cb518' : type === 'mine' ? '#ff6d00' : type === 'molotov' ? '#f4a261' : type === 'frost' ? '#4cc9f0' : type === 'flash' ? '#ffd23f' : '#8d99ae';
+    const color = type === 'he' ? '#e63946' : type === 'poison' ? '#7cb518' : type === 'mine' ? '#ff6d00' : type === 'molotov' ? '#f4a261' : type === 'frost' ? '#4cc9f0' : type === 'flash' ? '#ffd23f' : type === 'bouncer' ? '#ff4fa3' : '#8d99ae';
     this.areaMat.color.set(color);
     this.edgeMat.color.set(color);
     this.dotMat.color.set(charging ? '#ffd23f' : '#ffffff');

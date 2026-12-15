@@ -53,6 +53,11 @@
 | `shared/chaos.js` | CHAOS INDUSTRIAL ARENA: 6 bölge, eşya noktaları (`pickups`), variller (`barrels`), yük asansörü |
 | `shared/pickups.js` | Toplanabilir eşya ve güçlendirme değerleri (can, zırh, süreler, yeniden çıkma) |
 | `server/src/Pickups.js` | Eşyaların çıkması / toplanması, silah değiştirme, zırh ve güçlendirme etkileri, varil patlaması |
+| `server/src/Bugs.js` | Böcek: yere inme, yerde yürüyerek rakibi kovalama, ısırma, vurulup ölme |
+| `client/src/fx/Bugs.js` | Böceklerin görüntüsü (yumuşak kayma, bacak animasyonu) |
+| `server/src/Zombie.js` | Zombi modu kuralları: ilk enfeksiyon, insanı zombiye çevirme, pençe hasarı, can yenileme, kazanan |
+| `server/src/Replay.js` | Maç boyu kısa kayıt, öldürmelere gösteri puanı, en iyi öldürmenin karelerini saklama |
+| `client/src/fx/KillReplay.js` | Maç sonu en iyi öldürme tekrarı: geçici karakterler, sinematik kamera, ağır çekim |
 | `client/src/main.js` | Açılış, ana döngü |
 | `client/src/Game.js` | Maç içi istemci mantığı ve ağ olayları |
 | `client/src/ui/Menu.js` | Menüler, lobi, uygulama akışı |

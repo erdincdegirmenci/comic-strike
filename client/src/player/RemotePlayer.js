@@ -26,7 +26,7 @@ const G = {
 const iceMat = new THREE.MeshBasicMaterial({ color: '#a8e6ff', transparent: true, opacity: 0.45, depthWrite: false });
 const iceEdgeMat = new THREE.LineBasicMaterial({ color: '#e8fbff' });
 const iceEdges = new THREE.EdgesGeometry(G.ice);
-const NADE_COLOR = { decoy: '#f4a261', he: '#52b788', smoke: '#adb5bd', poison: '#7cb518', mine: '#4a4e3a', molotov: '#9c6644', flash: '#e9ecef', frost: '#7fd3f5' };
+const NADE_COLOR = { decoy: '#f4a261', he: '#52b788', smoke: '#adb5bd', poison: '#7cb518', mine: '#4a4e3a', molotov: '#9c6644', flash: '#e9ecef', frost: '#7fd3f5', bug: '#3f8f3a', bouncer: '#ff4fa3' };
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
 
 function lerpAngle(a, b, k) {
@@ -200,7 +200,7 @@ export class RemotePlayer {
     bowString.position.set(0.02, -0.08, -0.34);
     bow.add(grip, bowString);
     this.guns = {
-      flamer, freezer, flash: nade, frost: nade, decoy: nade,
+      flamer, freezer, flash: nade, frost: nade, decoy: nade, bug: nade, bouncer: nade,
       rifle, awp, knife, he: nade, smoke: nade, poison: nade, mine: nade, molotov: nade,
       carbine, smg, lmg, popper, cannon, revolver, shotgun, bazooka, bow,
     };
@@ -234,12 +234,15 @@ export class RemotePlayer {
 
   setInfo(info) {
     this.name = info.name;
-    if (this.char !== info.char) {
+    const zombie = info.z === 1;
+    if (this.char !== info.char || this.zombie !== zombie) {
       this.char = info.char;
+      this.zombie = zombie;
       const c = CHARACTERS[info.char] ?? CHARACTERS.max;
-      this.crest.material = toon(c.color);
-      this.shades.material = toon(c.id === 'bones' ? '#141414' : c.accent === '#ffffff' ? '#ff70a6' : '#141414');
-      this.headMesh.material = toon(c.id === 'bones' ? '#f1faee' : '#f1c27d');
+      this.crest.material = toon(zombie ? '#4f772d' : c.color);
+      // Zombi: yeşil ten, kıpkırmızı gözler
+      this.shades.material = toon(zombie ? '#e00000' : c.id === 'bones' ? '#141414' : c.accent === '#ffffff' ? '#ff70a6' : '#141414');
+      this.headMesh.material = toon(zombie ? '#7fb24a' : c.id === 'bones' ? '#f1faee' : '#f1c27d');
     }
     if (this.team !== info.team || this.tagName !== info.name) {
       this.team = info.team;

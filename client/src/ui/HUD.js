@@ -1,5 +1,6 @@
 import { TEAM_INFO, WEAPONS, SLOT_OF_CAT, FLAG_STATE, TEAMS, MODES, isSolo, ARROW } from '@comic-strike/shared/constants.js';
 import { POWER } from '@comic-strike/shared/pickups.js';
+import { MAPS } from '@comic-strike/shared/maps.js';
 
 // Silah resmi yoksa (düşme vb.) gösterilecek metin
 const KF_TEXT = {
@@ -70,7 +71,7 @@ export class HUD {
   setHealth(hp) {
     this.set('hp', hp, () => {
       $('hp-val').textContent = hp;
-      $('hp-bar').style.width = `${hp}%`;
+      $('hp-bar').style.width = `${Math.min(100, hp)}%`; // zombinin canı 100'ü aşabilir
       $('health').classList.toggle('low', hp <= 30);
     });
   }
@@ -225,6 +226,27 @@ export class HUD {
       $('score-blue').textContent = best;
       $('score-limit').textContent = `SEVİYE / ${total} · SIRADA: ${next} · ${bestName}`;
     });
+  }
+
+  /** Maç sonu en iyi öldürme tekrarının üst yazısı (null: gizle). me(id): bensem "SEN" döner */
+  replayBanner(best, me = () => null) {
+    const e = $('replay-banner');
+    document.body.classList.toggle('replaying', !!best);
+    if (!best) {
+      e.classList.add('hidden');
+      return;
+    }
+    const tags = [WEAPONS[best.w]?.NAME ?? best.w];
+    if (best.h) tags.push('KAFADAN');
+    if (best.d >= 5) tags.push(`${best.d} m`);
+    if (best.mk > 1) tags.push(`${best.mk}. ART ARDA`);
+    if (best.rv) tags.push('İNTİKAM');
+    e.replaceChildren(
+      el('b', '', 'EN İYİ ÖLDÜRME'),
+      el('span', '', `${me(best.k) ?? best.kn} ➜ ${me(best.v) ?? best.vn}`),
+      el('small', '', tags.join(' · ')),
+    );
+    e.classList.remove('hidden');
   }
 
   setMode(mode) {
@@ -459,7 +481,7 @@ export class HUD {
     $('chat-input-row').classList.toggle('team', team);
   }
 
-  end(data, myTeam, names, myId = null) {
+  end(data, myTeam, names, myId = null, onReplay = null) {
     const e = $('end-screen');
     if (isSolo(data.mode)) {
       // Herkes Tek: kazanan oyuncu
@@ -470,6 +492,15 @@ export class HUD {
         el('h1', `end-title ${w ? 'ffa' : 'draw'}`, !w ? 'BERABERE!' : me ? 'KAZANDIN!' : `${wName} KAZANDI!`),
         el('p', 'end-sub', !w ? 'Kimse öne geçemedi.' : me ? 'HERKESİ ALT ETTİN!' : 'Bir dahaki sefere...'),
         el('p', 'end-score', w ? `${data.mode === 'gun' ? `seviye ${w.level + 1}` : `${w.score ?? 0} puan`} · ${w.kills} öldürme` : ''),
+      );
+    } else if (data.mode === 'zombie') {
+      // Zombi modu: kırmızı = insanlar, mavi = zombiler
+      const humans = data.winner === 'red';
+      const won = data.winner === myTeam;
+      e.replaceChildren(
+        el('h1', `end-title ${humans ? 'red' : 'zombie'}`, humans ? 'İNSANLAR KAZANDI!' : 'ZOMBİLER KAZANDI!'),
+        el('p', 'end-sub', humans ? (won ? 'HAYATTA KALDIN!' : 'BİRİ KAÇMAYI BAŞARDI...') : won ? 'HERKESİ ISIRDINIZ!' : 'KİMSE KAÇAMADI...'),
+        el('p', 'end-score', `${data.scores.red} İNSAN — ${data.scores.blue} ZOMBİ`),
       );
     } else {
       const title = data.winner === 'draw' ? 'BERABERE!' : `${TEAM_INFO[data.winner].name} KAZANDI!`;
@@ -500,8 +531,59 @@ export class HUD {
       });
       e.append(row);
     }
+    // Sıradaki harita oylaması (sunucu MAP_VOTE yolladıysa doldurulur)
+    e.append(el('div', 'map-vote hidden'));
+    this.renderMapVote();
+    if (onReplay) {
+      const b = el('button', 'btn small end-replay', '▶ EN İYİ ÖLDÜRMEYİ TEKRAR İZLE');
+      b.type = 'button';
+      b.addEventListener('click', onReplay);
+      e.append(b);
+    }
     e.append(el('p', 'end-note', 'Lobiye dönülüyor...'));
     e.classList.remove('hidden');
+  }
+
+  /** Harita oylaması durumu: {o, c, mine, done, w} ya da null. onPick(haritaId) oy verir. */
+  setMapVote(vote, onPick) {
+    this.mapVote = vote;
+    if (onPick) this.onVotePick = onPick;
+    this.renderMapVote();
+  }
+
+  renderMapVote() {
+    const box = document.querySelector('#end-screen .map-vote');
+    if (!box) return;
+    const v = this.mapVote;
+    box.classList.toggle('hidden', !v);
+    if (!v) return;
+    const cards = el('div', 'vote-cards');
+    v.o.forEach((id, i) => {
+      const b = el('button', `map-card map-${id} vote-card`);
+      b.type = 'button';
+      b.classList.toggle('active', v.mine === id || v.w === id);
+      b.classList.toggle('winner', v.w === id);
+      b.disabled = !!v.done;
+      b.append(el('b', '', MAPS[id]?.name ?? id), el('small', '', `${v.c[i] ?? 0} OY`));
+      b.addEventListener('click', () => this.onVotePick?.(id));
+      cards.append(b);
+    });
+    const title = v.done ? `SIRADAKİ HARİTA: ${MAPS[v.w]?.name ?? v.w}` : 'SIRADAKİ HARİTAYA OY VER';
+    box.replaceChildren(el('p', 'vote-title', title), cards);
+  }
+
+  /** Zombi modu: zombiysem ekran kenarı yeşil */
+  setZombie(on) {
+    $('zombie-veil').classList.toggle('hidden', !on);
+  }
+
+  /** Zombi modu skor çubuğu: kalan insan / zombi sayısı; ilk enfeksiyona kalan saniye */
+  setZombieScores(humans, zombies, leftSec, countdown) {
+    this.set('scores', `zombie|${humans}|${zombies}|${leftSec}|${countdown}`, () => {
+      $('score-red').textContent = humans;
+      $('score-blue').textContent = zombies;
+      $('score-limit').textContent = countdown || leftSec > 0 ? `ENFEKSİYON: ${leftSec} SN · DAĞILIN!` : 'İNSAN · HAYATTA KAL · ZOMBİ';
+    });
   }
 
   hideEnd() {

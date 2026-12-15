@@ -180,8 +180,11 @@ Object.assign(WEAPONS, {
   shotgun: {
     id: 'shotgun', cat: 'primary', NAME: 'KA-CHUNK', kind: 'gun', DESC: 'Pompalı: yakında çok güçlü, uzakta etkisiz',
     // Bir atışta PELLETS saçma, her biri DAMAGE. FALLOFF [a, b]: a metreye kadar tam hasar, b metrede %MIN_FALLOFF
-    DAMAGE: 13, PELLETS: 9, PELLET_SPREAD: 0.07, FALLOFF: [6, 22], MIN_FALLOFF: 0.2,
-    HEADSHOT_MULT: 1.6, FIRE_INTERVAL: 850, MAG_SIZE: 6, RESERVE: 24, RELOAD_TIME: 2800, RANGE: 40,
+    // PELLET_R: saçma tanesinin kalınlığı (isabet kutusu bu kadar büyür, yakında ıskalamak zorlaşır)
+    // POINT_BLANK [m, çarpan]: bu mesafenin içindeki isabetlere ek hasar (dibinde tek atış)
+    // Gövdeye 6 m içinde tam isabet: 9 × 16 = 144 → tek atış; 3 m içinde ×1.25 (180). 10 m'de ~95, 15 m'de ~40
+    DAMAGE: 16, PELLETS: 9, PELLET_SPREAD: 0.06, PELLET_R: 0.07, FALLOFF: [6, 22], MIN_FALLOFF: 0.25, POINT_BLANK: [3, 1.25],
+    HEADSHOT_MULT: 1.5, FIRE_INTERVAL: 850, MAG_SIZE: 6, RESERVE: 24, RELOAD_TIME: 2800, RANGE: 40,
     SPREAD_BASE: 0.004, SPREAD_MOVE: 0.01, SPREAD_RUN: 0.02, SPREAD_AIR: 0.04, RECOIL: 0.05,
     AUTO: false, SPEED_MULT: 0.98, KICK: 2,
   },
@@ -286,17 +289,37 @@ export const ARROW = {
   STICK: 12000, // duvara saplanan ok bu kadar görünür kalır
 };
 
+// Böcek: seçim listesinde YOK, sadece CHAOS haritasında yerden toplanır (2 hak).
+// Atılınca FUSE sonra yere iner ve yerde yürüyerek SEEK metre içindeki en yakın (görünen) rakibe koşar;
+// değince BITE_EVERY ms'de bir BITE_MIN..BITE_MAX can alır. Rakipler vurarak öldürebilir (HP).
+// LIFETIME sonra kendiliğinden ölür; bir oyuncunun aynı anda en fazla MAX_ACTIVE böceği olur.
+WEAPONS.bug = {
+  id: 'bug', cat: 'grenade', NAME: 'BÖCEK', kind: 'grenade', DESC: 'Yerde koşan ısırgan böcek: en yakın rakibi kovalar',
+  FUSE: 900, COUNT: 2, HP: 40, SPEED: 3.8, BITE_MIN: 5, BITE_MAX: 10, BITE_EVERY: 700, BITE_RANGE: 0.75,
+  SEEK: 28, LIFETIME: 25000, MAX_ACTIVE: 3, HALF: 0.3, HEIGHT: 0.4,
+  FIRE_INTERVAL: 900, SPEED_MULT: 1, MAG_SIZE: 0,
+  SPREAD_BASE: 0, SPREAD_MOVE: 0, SPREAD_RUN: 0, SPREAD_AIR: 0, RECOIL: 0,
+};
+
+// Zıplayan bomba: her haritada, silah seçiminde seçilir. Duvardan / yerden çok az hız kaybederek seker
+// (BOUNCE), BOUNCES. sert sekmede ya da en geç FUSE ms'de patlar (KABOOM'dan biraz zayıf, daha geniş).
+WEAPONS.bouncer = {
+  id: 'bouncer', cat: 'grenade', NAME: 'BOING', kind: 'grenade', DESC: 'Zıplayan bomba: duvarlardan seker, 3. sekmede patlar',
+  DAMAGE: 95, RADIUS: 5.5, BOUNCE: 0.82, BOUNCES: 3, FUSE: 3200, FIRE_INTERVAL: 900, COUNT: 2, SPEED_MULT: 1, MAG_SIZE: 0,
+  SPREAD_BASE: 0, SPREAD_MOVE: 0, SPREAD_RUN: 0, SPREAD_AIR: 0, RECOIL: 0,
+};
+
 WEAPONS.awp.KICK = 1.6;
 WEAPONS.cannon.KICK = 1.8;
 
 // Snapshot'ta silah sırası (indeks). Yeni silahlar sona eklenir.
-export const WEAPON_ORDER = ['rifle', 'awp', 'knife', 'he', 'smoke', 'carbine', 'smg', 'lmg', 'popper', 'cannon', 'poison', 'mine', 'revolver', 'shotgun', 'bazooka', 'molotov', 'flamer', 'freezer', 'flash', 'frost', 'decoy', 'bow'];
+export const WEAPON_ORDER = ['rifle', 'awp', 'knife', 'he', 'smoke', 'carbine', 'smg', 'lmg', 'popper', 'cannon', 'poison', 'mine', 'revolver', 'shotgun', 'bazooka', 'molotov', 'flamer', 'freezer', 'flash', 'frost', 'decoy', 'bow', 'bug', 'bouncer'];
 
 // Seçilebilir silahlar (yay burada YOK: sadece yay haritasında)
 export const LOADOUT_OPTIONS = {
   primary: ['rifle', 'carbine', 'smg', 'lmg', 'shotgun', 'bazooka', 'awp', 'flamer', 'freezer'],
   pistol: ['cannon', 'popper', 'revolver'],
-  nade: ['he', 'smoke', 'poison', 'mine', 'molotov', 'flash', 'frost', 'decoy'],
+  nade: ['he', 'bouncer', 'smoke', 'poison', 'mine', 'molotov', 'flash', 'frost', 'decoy'],
 };
 export const DEFAULT_LOADOUT = { primary: 'rifle', pistol: 'cannon', nade: 'he' };
 export const BUY_TIME = 10000; // doğduktan sonra ateş etmeden bu süre içinde silah değiştirilebilir
@@ -347,7 +370,20 @@ export const MODES = {
   ffa: { id: 'ffa', name: 'HERKES TEK', desc: 'Takım yok, herkes herkese rakip' },
   kills: { id: 'kills', name: 'ÖLÜM YARIŞI', desc: 'Belirlenen öldürme sayısına ilk ulaşan takım kazanır' },
   gun: { id: 'gun', name: 'SİLAH YARIŞI', desc: 'Her öldürmede silahın değişir, son öldürme bıçakla' },
+  zombie: { id: 'zombie', name: 'ZOMBİ', desc: 'Zombiler ısırdıkça çoğalır; son insan hayatta kalırsa insanlar kazanır' },
 };
+// Zombi modu: herkes İNSAN (kırmızı) başlar. Oyun başladıktan START ms sonra her RATIO oyuncudan biri
+// (en az 1) ZOMBİ (mavi) olur. İnsanı öldüren zombi onu zombiye çevirir (insan nasıl ölürse ölsün zombi olarak
+// doğar). Zombiler sadece pençe (bıçak) kullanır: CLAW_MULT kat hasar, HP can, SPEED kat hızlı; REGEN_DELAY ms
+// hasar almazsa saniyede REGEN can yeniler. İlk zombiler FIRST_HP canla başlar. Süre biterken bir insan bile
+// hayattaysa İNSANLAR, insan kalmazsa ZOMBİLER kazanır.
+export const ZOMBIE = { START: 10000, RATIO: 4, HP: 250, FIRST_HP: 400, CLAW_MULT: 1.5, SPEED: 1.15, REGEN_DELAY: 3000, REGEN: 10 };
+// Maç sonu harita oylaması: sonuç ekranında 3 harita (biri az önce oynanan) oylanır; en çok oyu alan
+// lobiye dönerken seçilir (eşitlikte rastgele, kimse oy vermezse harita değişmez)
+export const MAP_VOTE = { OPTIONS: 3 };
+// Maç sonu "EN İYİ ÖLDÜRME" tekrarı: öldürmeden BEFORE ms önce başlar, AFTER ms sonra biter.
+// BUFFER: sunucunun tuttuğu kayıt süresi. PLAY: istemcide oynatma (ağır çekim dahil) yaklaşık süresi.
+export const REPLAY = { BEFORE: 3500, AFTER: 900, BUFFER: 5000, PLAY: 6500, SLOW: 0.35, SLOW_WINDOW: 450 };
 /** Takımsız modlar: herkes herkese rakip */
 export const isSolo = (mode) => mode === 'ffa' || mode === 'gun';
 // Silah Yarışı sırası. Son basamak bıçak; bıçaklanan (son basamağa kadar) bir seviye geri düşer.
@@ -405,5 +441,5 @@ export const MATCH = {
   SCORE_LIMIT: 100, // varsayılan bitiş puanı (takım puanı; Herkes Tek'te oyuncu puanı)
   TIME_LIMIT: 8 * 60 * 1000, // varsayılan süre
   COUNTDOWN: 3000,
-  END_SCREEN: 12000, // maç sonu ekranı (ödüller) süresi
+  END_SCREEN: 12000, // maç sonu ekranı (ödüller) süresi (en iyi öldürme tekrarı varsa REPLAY.PLAY kadar uzar)
 };

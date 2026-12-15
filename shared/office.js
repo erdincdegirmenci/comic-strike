@@ -81,7 +81,6 @@ export function officeMap(builder) {
   const GXW = BX + 21; // bahçenin batı sınırı: giriş kapısının önünde geniş otopark (~20.5 m)
   const GZ = BZ + 12; // bahçenin kuzey (+Z) sınırı
   const GZS = BZ + 14; // bahçenin güney (-Z) sınırı (holün önünde ~5.5 m)
-  const ED = 2; // koridor ucundaki giriş kapısının yarı genişliği
   const GD = 1.5; // mutfaktan bahçeye açılan kapının yarı genişliği
   const F1 = 0.02; // ana zeminin kalınlığı; oda zeminleri bunun üstünde başlar
   const CW = 3; // koridor yarı genişliği: x ∈ [-CW, CW]
@@ -710,7 +709,6 @@ export function officeMap(builder) {
   return {
     id: 'office',
     name: 'OFİS',
-    desc: 'AÇIK OFİS · MUTFAK · BAHÇE · OTOPARK',
     indoor: false, // bahçe açık hava: gökyüzü ve bulutlar
     gadgets,
     boxes,

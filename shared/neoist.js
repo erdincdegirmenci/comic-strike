@@ -417,7 +417,6 @@ export function neoFactory(builder) {
   return {
     id: 'neoist',
     name: 'NEO-İST FABRİKA',
-    desc: 'ROBOT FABRİKASI · NEON ÇATILAR · 2 KAT',
     boxes,
     pads,
     gadgets,

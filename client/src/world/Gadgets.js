@@ -575,7 +575,7 @@ export function createGadgets(map, physics) {
         r.yaw = yaw;
         r.on = on !== 0;
       }
-      for (const [id, r] of robots) if (!seen.has(id)) api.removeRobot(id);
+      for (const id of robots.keys()) if (!seen.has(id)) api.removeRobot(id);
     },
     removeRobot(id) {
       const r = robots.get(id);

@@ -184,7 +184,6 @@ export const TR_EN = {
   '🔥 ALEVLİ OK': '🔥 FIRE ARROW',
   '☠ ZEHİRLİ OK': '☠ POISON ARROW',
   '+25 CAN': '+25 HP',
-  'SEN': 'YOU',
   'Bu haritada sadece YAY + SHIV var, bomba yok. Sol tık basılı: yayı ger · Bırak: oku at · Sağ tık: iptal · E: ok değiştir.':
     'Only BOW + SHIV on this map, no grenades. Hold LMB: draw the bow · Release: loose · RMB: cancel · E: switch arrow.',
   MOLOTOF: 'MOLOTOV',
@@ -219,9 +218,7 @@ export const TR_EN = {
   'SIFIR YERÇEKİMİ': 'ZERO GRAVITY',
   'DEV ODA': 'GIANT ROOM',
   'NEO-İST FABRİKA': 'NEO-IST FACTORY',
-  'ROBOT FABRİKASI · NEON ÇATILAR · 2 KAT': 'ROBOT FACTORY · NEON ROOFS · 2 FLOORS',
   // CHAOS INDUSTRIAL ARENA (shared/chaos.js) ve toplanabilir eşyalar (shared/pickups.js)
-  'ENDÜSTRİ TESİSİ · KONTEYNERLER · KULE · TÜNELLER · EŞYA TOPLAMA': 'INDUSTRIAL PLANT · CONTAINERS · TOWER · TUNNELS · PICKUPS',
   'ENDÜSTRİ TESİSİ': 'INDUSTRIAL PLANT',
   KONTEYNERLER: 'CONTAINERS',
   KULE: 'TOWER',
@@ -236,6 +233,48 @@ export const TR_EN = {
   'ÇİFT HASAR': 'DOUBLE DAMAGE',
   'ÇİFT HASAR!': 'DOUBLE DAMAGE!',
   'RADAR!': 'RADAR!',
+  // Böcek (CHAOS haritasında yerden toplanır)
+  BÖCEK: 'BUG',
+  '+ BÖCEK': '+ BUG',
+  'Yerde koşan ısırgan böcek: en yakın rakibi kovalar': 'Ground-crawling biter: chases the nearest enemy',
+  'ÇITIRT!': 'CRUNCH!',
+  'BÖCEĞİ EZDİN!': 'YOU SQUASHED THE BUG!',
+  // Eksik kalanlar
+  İSİM: 'NAME',
+  'Bağlanıyor...': 'Connecting...',
+  'NEO-İST 2099': 'NEO-IST 2099',
+  // Zombi modu
+  ZOMBİ: 'ZOMBIE',
+  'Zombiler ısırdıkça çoğalır; son insan hayatta kalırsa insanlar kazanır': 'Zombies multiply with every bite; humans win if the last one survives',
+  İNSANLAR: 'HUMANS',
+  ZOMBİLER: 'ZOMBIES',
+  'SON İNSAN SENSİN! DAYAN!': "YOU'RE THE LAST HUMAN! HOLD ON!",
+  'İLK ZOMBİ SENSİN! İNSANLARI ISIR!': "YOU'RE PATIENT ZERO! BITE THE HUMANS!",
+  'ZOMBİ OLDUN! İNSANLARI ISIR!': "YOU'RE A ZOMBIE! BITE THE HUMANS!",
+  'HAYATTA KALDIN!': 'YOU SURVIVED!',
+  'BİRİ KAÇMAYI BAŞARDI...': 'SOMEONE GOT AWAY...',
+  'HERKESİ ISIRDINIZ!': 'YOU BIT EVERYONE!',
+  'KİMSE KAÇAMADI...': 'NOBODY ESCAPED...',
+  'İNSAN · HAYATTA KAL · ZOMBİ': 'HUMANS · SURVIVE · ZOMBIES',
+  KAZANMA: 'VICTORY',
+  'HAYATTA KAL': 'SURVIVE',
+  'Süre bitince bir insan bile hayattaysa İNSANLAR, kimse kalmazsa ZOMBİLER kazanır': 'When time runs out, HUMANS win if even one is alive, otherwise ZOMBIES win',
+  'OYUNCULAR — MAÇ BAŞLAYINCA BİRİ ZOMBİ OLUR': 'PLAYERS — SOMEONE TURNS INTO A ZOMBIE WHEN THE MATCH STARTS',
+  'DAĞILIN!': 'SPREAD OUT!',
+  // Harita oylaması
+  'SIRADAKİ HARİTAYA OY VER': 'VOTE FOR THE NEXT MAP',
+  // En iyi öldürme tekrarı
+  'EN İYİ ÖLDÜRME': 'BEST KILL',
+  '▶ EN İYİ ÖLDÜRMEYİ TEKRAR İZLE': '▶ WATCH THE BEST KILL AGAIN',
+  KAFADAN: 'HEADSHOT',
+  İNTİKAM: 'REVENGE',
+  // Zıplayan bomba
+  'Zıplayan bomba: duvarlardan seker, 3. sekmede patlar': 'Bouncing grenade: ricochets off walls, explodes on the 3rd bounce',
+  'Duvarlardan ve yerden seker': 'Bounces off walls and floors',
+  'köşe arkasına sektir': 'bank it around corners',
+  'Biraz yavaş, tekrar dene.': 'Slow down a little and try again.',
+  'Sunucu dolu, biraz sonra dene.': 'The server is full, try again later.',
+  'Çok fazla yanlış şifre. Bir dakika bekle.': 'Too many wrong passwords. Wait a minute.',
   'KIRMIZI ÇATI': 'RED ROOF',
   'MAVİ ÇATI': 'BLUE ROOF',
   OFİS: 'OFFICE',
@@ -357,6 +396,12 @@ export const TR_EN = {
 };
 
 export const TR_EN_NUM = {
+  '#. SEKMEDE PATLAR': 'EXPLODES ON BOUNCE #',
+  '# OY': '# VOTE{S}',
+  '# İNSAN — # ZOMBİ': '# HUMAN{S} — # ZOMBIE{S}',
+  'ENFEKSİYON: # SN': 'INFECTION: # S',
+  '#. sert sekmede ya da # sn sonra patlar': 'explodes on hard bounce # or after # s',
+  '#. ART ARDA': 'MULTI-KILL ×#',
   '+# OK (HER TÜRDEN)': '+# ARROWS (EACH TYPE)',
   '# DK': '# MIN',
   '# dk': '# min',
@@ -458,9 +503,17 @@ export const TR_EN_RE = [
   [/^🚩 (.+): (ÜSTE|ALINDI!|YERDE)$/, (m, a, b) => `🚩 ${tr(a)}: ${TR_EN[b]}`],
   [/^(KIRMIZI|MAVİ) — (\d+)$/, (m, a, n) => `${tr(a)} — ${n}`],
   [/^Bu haritada ana silah her zaman (.+)\.$/, 'On this map the primary weapon is always $1.'],
+  [/^\+ (.+)$/, (m, a) => `+ ${tr(a)}`], // yerden toplanan silah / bomba: "+ MOLOTOF"
+  [/^SEN ➜ (.+)$/, 'YOU ➜ $1'],
+  [/^SON İNSAN: (.+)$/, 'LAST HUMAN: $1'],
+  [/^ENFEKSİYON BAŞLADI! (.+) ZOMBİ$/, 'THE INFECTION HAS STARTED! $1 IS A ZOMBIE'],
+  [/^(.+) ZOMBİ OLDU!$/, '$1 TURNED INTO A ZOMBIE!'],
+  [/^SIRADAKİ HARİTA: (.+)$/, (m, a) => `NEXT MAP: ${tr(a)}`],
+  [/^(.+) ➜ SEN$/, '$1 ➜ YOU'],
 ];
 
 export const EN_TR = {
+  'CHAOS INDUSTRIAL ARENA': 'KAOS ENDÜSTRİ ARENASI',
   'LOADING...': 'YÜKLENİYOR...',
   NAME: 'İSİM',
   CHARACTER: 'KARAKTER',

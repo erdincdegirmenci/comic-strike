@@ -36,9 +36,10 @@ export function raySphere(o, d, c, r, maxT) {
 
 /**
  * Bir atışın neye çarptığını bulur.
- * targets: [{ player, pos:[x,y,z] }] (pozisyonlar geri sarılmış olmalı)
+ * targets: [{ player, pos:[x,y,z], crouch?, box?:{min,max} }] (pozisyonlar geri sarılmış olmalı; box varsa sadece o kutu)
+ * pad: oyuncu isabet kutularını bu kadar büyütür (kalın mermi, ör. pompalı saçması). Duvarlar etkilenmez.
  */
-export function castShot(origin, dir, solids, targets, range) {
+export function castShot(origin, dir, solids, targets, range, pad = 0) {
   let best = range;
   let player = null;
   let head = false;
@@ -49,19 +50,31 @@ export function castShot(origin, dir, solids, targets, range) {
     if (t >= 0 && t < best) best = t;
   }
 
-  for (const { player: p, pos, crouch } of targets) {
+  for (const { player: p, pos, crouch, box } of targets) {
+    if (box) {
+      // Küçük hedef (ör. böcek): kafa / bacak yok, tek kutu
+      const tb = rayAABB(origin, dir, [box.min[0] - pad, box.min[1], box.min[2] - pad], [box.max[0] + pad, box.max[1] + pad, box.max[2] + pad], best);
+      if (tb >= 0 && tb < best) {
+        best = tb;
+        player = p;
+        head = false;
+        leg = false;
+      }
+      continue;
+    }
     const headY = crouch ? HITBOX.CROUCH_HEAD_Y : HITBOX.HEAD_Y;
     const bodyTop = crouch ? HITBOX.CROUCH_BODY_TOP : HITBOX.BODY_TOP;
     const hc = [pos[0], pos[1] + headY, pos[2]];
-    const th = raySphere(origin, dir, hc, HITBOX.HEAD_R, best);
+    const th = raySphere(origin, dir, hc, HITBOX.HEAD_R + pad, best);
     if (th >= 0 && th < best) {
       best = th;
       player = p;
       head = true;
       leg = false;
     }
-    const bmin = [pos[0] - HITBOX.BODY_HALF, pos[1], pos[2] - HITBOX.BODY_HALF];
-    const bmax = [pos[0] + HITBOX.BODY_HALF, pos[1] + bodyTop, pos[2] + HITBOX.BODY_HALF];
+    const half = HITBOX.BODY_HALF + pad;
+    const bmin = [pos[0] - half, pos[1], pos[2] - half];
+    const bmax = [pos[0] + half, pos[1] + bodyTop, pos[2] + half];
     const tb = rayAABB(origin, dir, bmin, bmax, best);
     if (tb >= 0 && tb < best) {
       best = tb;
