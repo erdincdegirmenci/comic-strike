@@ -1,18 +1,20 @@
 import {
-  PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS, ARROW, REPLAY, MAP_VOTE,
+  PLAYER, DAMAGE_ZONE, WATER, FLAG, FALL, CTF, FFA, PAD, isEnemy, SCORE, LIMITS, CHAT, VOTE, DROP, MARK, CHARACTER_IDS, MODE_IDS, DEFAULT_MODE, FLAG_STATE, WEAPONS, WEAPON_ORDER, GRENADE, SPRAY, BUY_TIME, cleanLoadout, FREEZE, HOOK, STREAK, MATCH, REVENGE, GUN_LADDER, isSolo, LOADOUT_OPTIONS, SERVER_TICK_RATE, MAX_PLAYERS, MAX_PER_TEAM, MIN_PLAYERS_TO_START, INTERP_DELAY, TEAMS, ARROW, REPLAY, MAP_VOTE, BOT_LEVELS,
 } from '@comic-strike/shared/constants.js';
 import { stepGrenade, throwVelocity, steerRocket, arrowVelocity } from '@comic-strike/shared/grenade.js';
 import { MSG } from '@comic-strike/shared/protocol.js';
 import { MAPS, MAP_IDS, DEFAULT_MAP, solidsOf, flagBases, mapFits } from '@comic-strike/shared/maps.js';
 import { trainSolids, trainCarry, onTrain } from '@comic-strike/shared/train.js';
 import { Player } from './Player.js';
-import { castShot } from './HitScan.js';
+import { castShot, surfaceNormal } from './HitScan.js';
 import { BotSocket, BotBrain, botName } from './Bot.js';
 import { GadgetSystem } from './Gadgets.js';
 import { PickupSystem } from './Pickups.js';
 import { BugSystem } from './Bugs.js';
 import { KillReplay } from './Replay.js';
 import { ZombieMode } from './Zombie.js';
+import { Tourney } from './Tourney.js';
+import { HideMode } from './Hide.js';
 import { onMover, carryOf, VEND } from '@comic-strike/shared/gadgets.js';
 
 const MIN_PLAYERS = Number(process.env.MIN_PLAYERS) || MIN_PLAYERS_TO_START;
@@ -27,7 +29,7 @@ const norm = (v) => {
 };
 
 // Patlayıp alan hasarı veren mermiler
-const EXPLOSIVE = new Set(['he', 'mine', 'bazooka', 'bouncer']);
+const EXPLOSIVE = new Set(['he', 'mine', 'bazooka', 'bouncer', 'magnet']);
 
 /** dir etrafında en fazla `spread` radyan sapan rastgele yön (pompalı saçması) */
 function coneDir(dir, spread) {
@@ -62,10 +64,14 @@ export class Room {
     this.endTimer = null;
     this.grenades = [];
     this.clouds = []; // aktif zehir bulutları
+    this.magnets = []; // çekim yapan mıknatıs bombaları
     this.decoys = new Map(); // id -> sahte kopya
     this.bugs = new BugSystem(this); // yerde koşan böcekler (CHAOS haritası, bkz. Bugs.js)
     this.replay = new KillReplay(this); // maç sonu en iyi öldürme tekrarı (bkz. Replay.js)
     this.zombie = null; // Zombi modu kuralları (maç sırasında, bkz. Zombie.js)
+    this.tourney = null; // Turnuva eşleşmeleri ve düello (maç sırasında, bkz. Tourney.js)
+    this.hide = null; // Saklambaç kuralları (maç sırasında, bkz. Hide.js)
+    this.botLevel = 'normal'; // bot zorluğu (lobide host seçer)
     this.mapVote = null; // maç sonu harita oylaması: { options, votes: Map(oyuncu -> harita) }
     this.drops = new Map(); // yerdeki mermi kutuları: id -> {id, p, until}
     this.nextDropId = 1;
@@ -132,6 +138,14 @@ export class Room {
     return this.mode === 'zombie';
   }
 
+  get tourneyMode() {
+    return this.mode === 'tourney';
+  }
+
+  get hideMode() {
+    return this.mode === 'hide';
+  }
+
   /** Ölüm Yarışı: takım puanı = takımın öldürme sayısı */
   get killRace() {
     return this.mode === 'kills';
@@ -141,6 +155,7 @@ export class Room {
   spawnPoints(p) {
     const s = this.map.spawns;
     if (this.ffa || p.team === 'ffa' || this.zombieMode) return s.ffa ?? [...s.red, ...s.blue]; // zombide herkes dağınık doğar
+    if (this.hideMode && p.prop) return s.ffa ?? [...s.red, ...s.blue]; // saklananlar haritaya dağılır
     return s[p.team];
   }
 
@@ -206,6 +221,7 @@ export class Room {
       state: this.state,
       locked: !!this.password,
       ff: this.ff,
+      bl: this.botLevel,
     };
   }
 
@@ -234,6 +250,8 @@ export class Room {
     const p = new Player(socket, name, team, char);
     p.loadout = cleanLoadout(loadout);
     if (this.zombie) this.zombie.onJoin(p);
+    this.hide?.onJoin(p);
+    this.tourney?.onJoin(p);
     this.players.set(p.id, p);
     this.zombie?.updateScores();
     if (!this.hostId) this.hostId = p.id;
@@ -249,7 +267,8 @@ export class Room {
       this.gx?.send(socket);
       this.items?.send(socket);
       this.bugs.send(socket);
-      this.spawn(p);
+      this.tourney?.send(socket);
+      if (!this.tourney) this.spawn(p); // turnuvada sonradan gelen izler
     }
   }
 
@@ -284,6 +303,11 @@ export class Room {
       return this.destroy();
     }
     if (this.hostId === id) this.hostId = [...this.players.values()].find((o) => !o.isBot).id;
+    if (this.inMatch) {
+      this.hide?.updateScores();
+      this.hide?.check();
+      this.tourney?.onLeave(p, Date.now());
+    }
     if (this.zombie && this.inMatch) {
       this.zombie.updateScores();
       this.zombie.check(Date.now()); // son insan çıktıysa zombiler kazanır
@@ -303,15 +327,17 @@ export class Room {
     const p = new Player(sock, botName(n), team, CHARACTER_IDS[n % CHARACTER_IDS.length]);
     p.ready = true;
     if (this.zombie) this.zombie.onJoin(p);
+    this.hide?.onJoin(p);
+    this.tourney?.onJoin(p);
     p.bot = new BotBrain(p, this);
     // Botlar da farklı silah ve bombalar kullansın
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
-    p.loadout = cleanLoadout({ primary: pick(LOADOUT_OPTIONS.primary), pistol: pick(LOADOUT_OPTIONS.pistol), nade: pick(['he', 'he', 'bouncer', 'molotov', 'frost', 'flash', 'decoy']) });
+    p.loadout = cleanLoadout({ primary: pick(LOADOUT_OPTIONS.primary), pistol: pick(LOADOUT_OPTIONS.pistol), nade: pick(['he', 'he', 'bouncer', 'magnet', 'molotov', 'frost', 'flash', 'decoy']) });
     this.players.set(p.id, p);
     this.zombie?.updateScores();
     console.log(`[room ${this.code}] ${p.name} eklendi (${team})`);
     this.broadcastRoom();
-    if (this.inMatch) this.spawn(p);
+    if (this.inMatch && !this.tourney) this.spawn(p);
   }
 
   onRemoveBot(id) {
@@ -345,6 +371,7 @@ export class Room {
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
       maxPerTeam: MAX_PER_TEAM,
+      botLevel: this.botLevel,
       players: [...this.players.values()].map((p) => p.info()),
     };
   }
@@ -476,6 +503,19 @@ export class Room {
     if (result === 'restart') this.startMatch();
   }
 
+  /** Bot zorluğu (host, lobide) */
+  onSetBotLevel(id, level) {
+    if (id !== this.hostId || this.state !== 'lobby' || typeof level !== 'string' || !Object.hasOwn(BOT_LEVELS, level)) return;
+    this.botLevel = level;
+    this.broadcastRoom();
+  }
+
+  /** Saklambaç: saklanan başka bir eşyaya dönüşür */
+  onSetProp(id, prop) {
+    const p = this.players.get(id);
+    if (p && this.hide && this.state === 'playing') this.hide.onSetProp(p, prop);
+  }
+
   /** Takım ateşi aç / kapat (host, lobide) */
   onSetFF(id, on) {
     if (id !== this.hostId || this.state !== 'lobby') return;
@@ -513,6 +553,7 @@ export class Room {
     if (!host || id !== this.hostId || this.state !== 'lobby') return;
     const list = [...this.players.values()];
     if (list.length < MIN_PLAYERS) return this.notice(host, `En az ${MIN_PLAYERS} oyuncu gerekli.`);
+    if ((this.tourneyMode || this.hideMode) && list.length < 2) return this.notice(host, 'Bu mod için en az 2 oyuncu gerekli (bot ekleyebilirsin).');
     if (list.some((p) => p.id !== this.hostId && !p.ready)) return this.notice(host, 'Herkes hazır değil.');
     this.startMatch();
   }
@@ -525,6 +566,7 @@ export class Room {
     this.scores = { red: 0, blue: 0 };
     this.grenades.length = 0;
     this.clouds.length = 0;
+    this.magnets.length = 0;
     this.decoys.clear();
     this.bugs.clear();
     this.replay.reset();
@@ -532,6 +574,10 @@ export class Room {
     this.zombie = null;
     for (const p of this.players.values()) p.zombie = false;
     if (this.zombieMode) this.zombie = new ZombieMode(this);
+    this.tourney = null;
+    this.hide = null;
+    for (const p of this.players.values()) p.prop = null;
+    if (this.hideMode) this.hide = new HideMode(this);
     this.gunWinner = null;
     this.drops.clear();
     this.sprays.clear();
@@ -543,7 +589,10 @@ export class Room {
     console.log(`[room ${this.code}] maç başladı (${this.size} oyuncu)`);
     this.emit(MSG.MATCH_START, this.matchInfo());
     const index = { red: 0, blue: 0, ffa: 0 };
-    for (const p of this.players.values()) this.spawn(p, index[p.team]++);
+    if (this.tourneyMode) {
+      this.tourney = new Tourney(this); // herkes izleyici başlar, ilk düello geri sayım bitince
+      this.matchEnd = Infinity;
+    } else for (const p of this.players.values()) this.spawn(p, index[p.team]++);
     this.gx?.start();
     this.items?.start(now);
     this.broadcastRoom();
@@ -593,8 +642,10 @@ export class Room {
     this.items?.onSpawn(p);
     if (this.map.forceLoadout) p.loadout = { ...p.loadout, ...this.map.forceLoadout };
     this.zombie?.onSpawn(p); // zombi: sadece pençe
+    this.hide?.onSpawn(p); // saklanan: silah yok
     p.resetLoadout();
     this.zombie?.afterSpawn(p); // zombi: fazla can
+    this.hide?.afterSpawn(p);
     if (p.isBot) {
       // Botlar mermi derdine düşmesin
       for (const k of Object.keys(p.reserve)) if (k !== 'knife') p.reserve[k] = 999;
@@ -640,7 +691,8 @@ export class Room {
     const ride = this.gx ? this.gx.rideAllowance(p, d.p, now) : 0;
     const rideExtra = ride ? ride * 1.6 * dt + 0.5 : 0;
     const run = PLAYER.RUN_SPEED * (this.items ? this.items.speedMult(p, now) : 1); // hız güçlendirmesi
-    const maxHoriz = (hooked ? HOOK.SPEED : run) * 1.35 * dt + 0.35 + (riding ? train.speed * 1.5 * dt + 0.4 : 0) + rideExtra;
+    const magnet = this.magnets.length ? this.magnetAllowance(p) * 1.5 * dt + 0.3 : 0; // mıknatıs çekiyor
+    const maxHoriz = (hooked ? HOOK.SPEED : run) * 1.35 * dt + 0.35 + (riding ? train.speed * 1.5 * dt + 0.4 : 0) + rideExtra + magnet;
     // Zıplama pedine basan oyuncu bir süre normalden hızlı yükselebilir
     if (this.onPad(p.pos) || this.onPad(d.p)) p.padUntil = now + 2500;
     const vUp = hooked ? HOOK.SPEED : now < (p.padUntil ?? 0) ? PAD.MAX_VY : PLAYER.JUMP_VELOCITY;
@@ -650,7 +702,8 @@ export class Room {
 
     p.lastInput = now;
     // Donmuş oyuncu yürüyemez (sadece düşebilir). Haber ona ulaşana kadar gecikme payı tanınır.
-    const stuck = now < p.frozenUntil && now > p.frozenAt + p.rtt + 200 && ((!riding && horiz > 0.3) || up > 0.3);
+    const frozen = (now < p.frozenUntil && now > p.frozenAt + p.rtt + 200) || (this.hide && !this.hide.canMove(p, now - p.rtt - 200));
+    const stuck = frozen && ((!riding && horiz > 0.3) || up > 0.3);
     // Portaldan geçen oyuncu çıkış noktasına sıçrar
     const portal = this.gx && !outside && this.gx.portalJump(p, d.p);
     if (!portal && (horiz > maxHoriz || up > maxUp || outside || stuck)) {
@@ -720,6 +773,7 @@ export class Room {
   onShoot(id, d) {
     const p = this.players.get(id);
     if (!p || !p.alive || p.frozen || this.state !== 'playing' || !d || !isVec(d.d)) return;
+    if (this.hide && !this.hide.canShoot(p, Date.now())) return; // saklanan ateş edemez, arayan saklanma bitene kadar bekler
     const w = WEAPONS[p.weapon];
     if (w.kind === 'grenade') return;
     const now = Date.now();
@@ -728,6 +782,13 @@ export class Room {
     const dir = norm(d.d);
     if (!dir) return;
     if (w.kind === 'bow') return this.fireArrow(p, w, dir, d, now);
+    let charge = 0;
+    if (w.CHARGE) {
+      // Lazer: dolma oranını istemci söyler ama son atıştan / silahı almaktan bu yana geçen süreden fazla olamaz
+      const since = now - Math.max(p.shotAt ?? 0, p.switchedAt ?? 0) + 250;
+      charge = Math.min(typeof d.c === 'number' ? Math.max(0, d.c) : p.isBot ? 1 : 0, 1, since / w.CHARGE_TIME);
+      if (charge < w.MIN_CHARGE) return;
+    }
     if (w.kind === 'gun') {
       if (p.reloadUntil || !(p.ammo[w.id] > 0)) return;
       p.ammo[w.id]--;
@@ -735,6 +796,7 @@ export class Room {
     }
 
     p.lastShot = now + (heavy ? w.HEAVY_INTERVAL : w.FIRE_INTERVAL) * 0.8;
+    p.shotAt = now;
     p.protectedUntil = 0; // ateş eden spawn korumasını kaybeder
     p.fired = true;
     if (w.ROCKET) return this.fireRocket(p, w, dir, now);
@@ -755,12 +817,13 @@ export class Room {
         // Asansör / araba / bant üstündeki hedef de ekranda platformla birlikte çizilir
         const gc = this.gx ? carryOf(this.map, pos, rewind, viewT) : null;
         if (gc) pos = [pos[0] + gc[0], pos[1] + gc[1], pos[2] + gc[2]];
-        targets.push({ player: o, pos, crouch: past.crouch });
+        targets.push({ player: o, pos, crouch: past.crouch, box: this.hide?.box(o, pos) }); // saklananın kutusu eşyası kadar
       }
     }
     targets.push(...this.fakeTargets(p));
     const solids = this.solidsAt(viewT);
     if (w.SPRAY) return this.fireSpray(p, w, dir, origin, targets, now, solids);
+    if (w.CHARGE) return this.fireLaser(p, w, dir, origin, targets, now, solids, charge);
     if (w.PELLETS) return this.firePellets(p, w, dir, d.ds, origin, targets, now, solids);
     const hit = castShot(origin, dir, solids, targets, w.RANGE);
     const end = hit.point.map(r2);
@@ -768,7 +831,10 @@ export class Room {
     p.socket.to(this.code).emit(MSG.SHOT, { id: p.id, o: origin.map(r2), e: end, w: w.id });
     if (this.gx?.onShot(p, w, origin, dir, hit, now)) return; // taret / otomat
     if (this.items?.onShot(p, hit, now)) return; // patlayıcı varil
-    if (!hit.player) return;
+    if (!hit.player) {
+      if (w.kind === 'gun') this.hide?.onMiss(p, now); // saklambaç: boşa giden atış arayana can kaybettirir
+      return;
+    }
     const base = heavy ? w.HEAVY_DAMAGE : w.DAMAGE;
     const dmg = Math.round(base * (hit.head ? w.HEADSHOT_MULT : hit.leg ? DAMAGE_ZONE.LEG : 1));
     this.applyDamage(p, hit.player, hit.head, end, now, dmg, w.id);
@@ -915,6 +981,7 @@ export class Room {
       per.set(hit.player, r);
     }
     p.socket.to(this.code).emit(MSG.SHOT, { id: p.id, o: origin.map(r2), e: ends[0], es: ends, w: w.id });
+    if (per.size === 0) this.hide?.onMiss(p, now);
     for (const [v, r] of per) {
       if (!v.alive) continue;
       this.applyDamage(p, v, r.head, r.point, now, Math.round(r.dmg), w.id);
@@ -970,7 +1037,7 @@ export class Room {
     const dir = [v[0] / speed, v[1] / speed, v[2] / speed];
     const targets = [];
     for (const o of this.players.values()) {
-      if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching });
+      if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching, box: this.hide?.box(o, o.pos) });
     }
     targets.push(...this.fakeTargets(g.by));
     const hit = castShot(g.sim.p, dir, this.solidsAt(), targets, len);
@@ -1022,7 +1089,7 @@ export class Room {
     const dir = [v[0] / speed, v[1] / speed, v[2] / speed];
     const targets = [];
     for (const o of this.players.values()) {
-      if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching });
+      if (o.alive && o !== g.by && this.canHurt(g.by, o)) targets.push({ player: o, pos: o.pos, crouch: o.crouching, box: this.hide?.box(o, o.pos) });
     }
     targets.push(...this.fakeTargets(g.by));
     const hit = castShot(g.sim.p, dir, this.solidsAt(), targets, len);
@@ -1092,6 +1159,7 @@ export class Room {
   onThrow(id, d) {
     const p = this.players.get(id);
     if (!p || !p.alive || p.frozen || this.state !== 'playing' || !d || !isVec(d.d)) return;
+    if (this.hide && !this.hide.canShoot(p, Date.now())) return; // saklanan ateş edemez, arayan saklanma bitene kadar bekler
     const w = WEAPONS[p.weapon];
     const now = Date.now();
     if (w.kind !== 'grenade' || !(p.nades[w.id] > 0) || now < p.lastShot) return;
@@ -1231,6 +1299,7 @@ export class Room {
   }
 
   explode(g, now) {
+    if (g.t === 'magnet' && !g.armed) return this.startMagnet(g, now); // önce çekim alanı, patlama sonra
     const at = g.sim.p.map(r2);
     this.emit(MSG.BOOM, { g: g.g, t: g.t, p: at });
     if (g.t === 'decoy') return this.placeDecoy(g, now);
@@ -1247,14 +1316,15 @@ export class Room {
     }
     if (!EXPLOSIVE.has(g.t) || this.state !== 'playing') return;
     const w = WEAPONS[g.t];
+    const RADIUS = w.BLAST ?? w.RADIUS; // mıknatısın çekim alanı büyük, patlaması küçük
     const attacker = g.by;
     if (!this.players.has(attacker.id)) return; // atan oyuncu odadan çıktı
     const center = [at[0], at[1] + 0.2, at[2]];
-    this.gx?.onExplosion(center, w.RADIUS, attacker, w.DAMAGE, now); // cam köprü kırılır, taret hasar alır
-    this.items?.onExplosion(center, w.RADIUS, attacker, now); // yakındaki variller de patlar
-    this.bugs.onExplosion(center, w.RADIUS, attacker); // böcekler ezilir
+    this.gx?.onExplosion(center, RADIUS, attacker, w.DAMAGE, now); // cam köprü kırılır, taret hasar alır
+    this.items?.onExplosion(center, RADIUS, attacker, now); // yakındaki variller de patlar
+    this.bugs.onExplosion(center, RADIUS, attacker); // böcekler ezilir
     for (const d of [...this.decoys.values()]) {
-      if (d === g.direct || Math.hypot(d.pos[0] - at[0], d.pos[1] + 0.9 - center[1], d.pos[2] - at[2]) < w.RADIUS) {
+      if (d === g.direct || Math.hypot(d.pos[0] - at[0], d.pos[1] + 0.9 - center[1], d.pos[2] - at[2]) < RADIUS) {
         if (d.owner !== attacker && this.canHurt(attacker, d)) this.removeDecoy(d, attacker);
       }
     }
@@ -1265,17 +1335,107 @@ export class Room {
       const dy = chest[1] - center[1];
       const dz = chest[2] - center[2];
       const dist = Math.hypot(dx, dy, dz);
-      if (dist >= w.RADIUS && v !== g.direct) continue;
+      if (dist >= RADIUS && v !== g.direct) continue;
       // Duvar arkasındakiler etkilenmez
       if (dist > 0.05 && v !== g.direct) {
         const los = castShot(center, [dx / dist, dy / dist, dz / dist], this.solidsAt(now), [], dist);
         if (los.distance < dist - 0.05) continue;
       }
       // Roketin doğrudan çarptığı oyuncu tam hasar alır
-      const dmg = v === g.direct ? w.DAMAGE : Math.round(w.DAMAGE * (1 - dist / w.RADIUS));
+      const dmg = v === g.direct ? w.DAMAGE : Math.round(w.DAMAGE * (1 - dist / RADIUS));
       if (dmg > 0) this.applyDamage(attacker, v, false, chest.map(r2), now, dmg, g.t, at);
       if (this.state === 'ended') return;
     }
+  }
+
+  // ---------------- Mıknatıs bombası ----------------
+
+  /** Mıknatıs yere oturdu: PULL_MS boyunca rakipleri çeker */
+  startMagnet(g, now) {
+    if (this.state !== 'playing' || !this.players.has(g.by.id)) return;
+    const w = WEAPONS.magnet;
+    g.armed = true;
+    g.until = now + w.PULL_MS;
+    this.magnets.push(g);
+    this.emit(MSG.MAGNET, { g: g.g, p: g.sim.p.map(r2), ms: w.PULL_MS, id: g.by.id });
+  }
+
+  /** Oyuncu çekim alanında mı (rakipse, yakınsa ve arada duvar yoksa) */
+  magnetPulls(g, v) {
+    const w = WEAPONS.magnet;
+    if (!v.alive || v === g.by || !this.canHurt(g.by, v)) return false;
+    const c = g.sim.p;
+    if (Math.hypot(v.pos[0] - c[0], v.pos[2] - c[2]) > w.RADIUS || Math.abs(v.pos[1] - c[1]) > 3) return false;
+    return this.exposed([c[0], c[1] + 0.3, c[2]], v);
+  }
+
+  /** Çekim: botları sunucu çeker (oyuncuları kendi istemcileri çeker); süre bitince patlar */
+  updateMagnets(now, dt) {
+    const w = WEAPONS.magnet;
+    for (let i = this.magnets.length - 1; i >= 0; i--) {
+      const g = this.magnets[i];
+      if (now >= g.until) {
+        this.magnets.splice(i, 1);
+        this.explode(g, now);
+        if (this.state === 'ended') return;
+        continue;
+      }
+      const c = g.sim.p;
+      for (const v of this.players.values()) {
+        if (!v.isBot || !this.magnetPulls(g, v)) continue;
+        const dx = c[0] - v.pos[0];
+        const dz = c[2] - v.pos[2];
+        const d = Math.hypot(dx, dz);
+        if (d > 0.6) v.bot.tryMove(dx / d, dz / d, Math.min(d - 0.5, w.PULL * dt));
+      }
+    }
+  }
+
+  /** Hareket kontrolü: mıknatısın çektiği oyuncu normalden hızlı gidebilir */
+  magnetAllowance(p) {
+    for (const g of this.magnets) {
+      const c = g.sim.p;
+      if (Math.hypot(p.pos[0] - c[0], p.pos[2] - c[2]) < WEAPONS.magnet.RADIUS + 2) return WEAPONS.magnet.PULL;
+    }
+    return 0;
+  }
+
+  // ---------------- Lazer tüfeği ----------------
+
+  /**
+   * Lazer: ışın ilk çarptığı oyuncuya ya da duvara gider; duvara çarparsa yansıyıp BOUNCES kez daha yol alır.
+   * Hasar dolma oranına (c) göre; sekmeden sonraki isabet BOUNCE_DMG kadar.
+   */
+  fireLaser(p, w, dir, origin, targets, now, solids, c) {
+    const pts = [];
+    let o = origin;
+    let d = dir;
+    let range = w.RANGE;
+    let mult = 1;
+    let hitAny = false;
+    const base = w.DAMAGE_MIN + (w.DAMAGE - w.DAMAGE_MIN) * c;
+    for (let b = 0; b <= w.BOUNCES; b++) {
+      const hit = castShot(o, d, solids, targets, range);
+      pts.push(hit.point.map(r2));
+      if (this.items?.onShot(p, hit, now)) break; // patlayıcı varil
+      if (hit.player) {
+        hitAny = true;
+        const dmg = Math.round(base * mult * (hit.head ? w.HEADSHOT_MULT : hit.leg ? DAMAGE_ZONE.LEG : 1));
+        this.applyDamage(p, hit.player, hit.head, hit.point.map(r2), now, dmg, w.id);
+        break;
+      }
+      if (b === w.BOUNCES || hit.distance >= range - 0.01) break;
+      const n = surfaceNormal(hit.point, solids);
+      if (!n) break;
+      const k = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+      d = norm([d[0] - 2 * k * n[0], d[1] - 2 * k * n[1], d[2] - 2 * k * n[2]]) ?? d;
+      o = [hit.point[0] + n[0] * 0.03, hit.point[1] + n[1] * 0.03, hit.point[2] + n[2] * 0.03];
+      range -= hit.distance;
+      mult = w.BOUNCE_DMG;
+    }
+    // ch: zincir (o → es[0] → es[1]): istemci ışını sekerek çizer
+    p.socket.to(this.code).emit(MSG.SHOT, { id: p.id, o: origin.map(r2), e: pts[0], es: pts, ch: 1, c: r2(c), w: w.id });
+    if (!hitAny) this.hide?.onMiss(p, now);
   }
 
   /** Zehir bulutları: içindeki rakiplere (ve atana) belirli aralıklarla hasar */
@@ -1309,6 +1469,7 @@ export class Room {
     if (this.items) dmg = this.items.modDamage(attacker, victim, dmg, now); // zırh, kalkan, çift hasar
     if (this.zombie) dmg = this.zombie.modDamage(attacker, victim, dmg, weapon); // zombi pençesi
     victim.lastHurt = now;
+    this.tourney?.onDamage(attacker, victim, dmg);
     victim.hp = Math.max(0, victim.hp - dmg);
     const killed = victim.hp <= 0;
     const self = attacker === victim;
@@ -1369,7 +1530,7 @@ export class Room {
       // Ölüm Yarışı: sadece rakip öldürmek sayılır (arkadaş öldürmek takımdan 1 öldürme düşer)
       if (teamKill) this.scores[attacker.team] = Math.max(0, this.scores[attacker.team] - 1);
       else if (!self) this.scores[attacker.team] += 1;
-    } else if (!this.ctf && !this.ffa && !this.zombie) {
+    } else if (!this.ctf && !this.ffa && !this.zombie && !this.hide) {
       if (teamKill) this.scores[attacker.team] += SCORE.TEAMKILL;
       else if (!self) this.scores[attacker.team] += SCORE.KILL;
       if (revenge) this.scores[attacker.team] += REVENGE.BONUS;
@@ -1377,6 +1538,7 @@ export class Room {
       this.scores[victim.team] += SCORE.DEATH;
     }
     this.zombie?.onDeath(victim, now); // ölen insan zombiye döner (takım puanları = canlı sayım)
+    this.hide?.onDeath(victim); // vurulan saklanan arayan olur
     this.dropFlagOf(victim, now);
     this.dropAmmo(victim, now);
     this.items?.onDeath(victim, now);
@@ -1388,6 +1550,8 @@ export class Room {
       rv: revenge ? 1 : 0, nm: nemesis ? 1 : 0,
     });
     this.zombie?.check(now); // insan kalmadıysa zombiler kazanır
+    this.hide?.check(); // saklanan kalmadıysa arayanlar kazanır
+    this.tourney?.onKill(attacker, victim, now); // düello skoru (gerekirse turnuvayı bitirir)
     if (this.state === 'ended') return;
     if (!self && !teamKill) this.replay.onKill(attacker, victim, head, weapon, now, { multi: attacker.multi, revenge, streak: attacker.streak });
     this.checkScoreLimit();
@@ -1395,7 +1559,7 @@ export class Room {
 
   /** Puan sınırına ulaşıldı mı (Takım Savaşı: takım puanı, Herkes Tek: oyuncu puanı) */
   checkScoreLimit() {
-    if (this.ctf || this.zombie || this.state === 'ended') return;
+    if (this.ctf || this.zombie || this.hide || this.tourney || this.state === 'ended') return;
     if (this.gun) {
       if (this.gunWinner) this.endMatch();
       return;
@@ -1702,8 +1866,10 @@ export class Room {
     if (this.state === 'playing') this.updateDrops(now);
     if (this.state === 'playing') this.items?.update(now);
     if (this.state === 'playing') this.bugs.update(now, 1 / SERVER_TICK_RATE);
+    if (this.state === 'playing') this.updateMagnets(now, 1 / SERVER_TICK_RATE);
     if (this.state === 'playing') this.replay.record(now);
     if (this.zombie) this.zombie.update(now);
+    this.tourney?.update(now);
     if (this.state === 'ended') return; // enfeksiyon maçı bitirmiş olabilir
     if (this.state === 'ended') return; // böcek ısırığı maçı bitirmiş olabilir
     if (this.gx) this.gx.tick(now, prevTick);
@@ -1724,6 +1890,7 @@ export class Room {
       cd: Math.max(0, this.countdownEnd - now),
       s: [this.scores.red, this.scores.blue],
       z: this.zombie ? this.zombie.left(now) : undefined,
+      hd: this.hide ? this.hide.left(now) : undefined,
       f: this.flags ? this.flagSnapshot() : undefined,
       p: [...this.players.values()].map((p) => [
         p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2]), r3(p.yaw), r3(p.pitch),
@@ -1760,6 +1927,7 @@ export class Room {
     this.state = 'ended';
     this.grenades.length = 0;
     this.clouds.length = 0;
+    this.magnets.length = 0;
     this.decoys.clear();
     this.bugs.clear();
     const { red, blue } = this.scores;
@@ -1779,6 +1947,11 @@ export class Room {
       winnerId = winner === 'ffa' ? top[0].id : null;
     }
     if (this.zombie) winner = this.zombie.humans.length > 0 ? 'red' : 'blue'; // insan kaldıysa insanlar kazanır
+    if (this.hide) winner = this.hide.winner; // saklanan kaldıysa saklananlar kazanır
+    if (this.tourney) {
+      winnerId = this.tourney.champion;
+      winner = winnerId ? 'ffa' : 'draw';
+    }
     console.log(`[room ${this.code}] maç bitti: ${winner} (${red}-${blue})`);
     const bestKill = this.replay.result();
     this.drops.clear();
@@ -1797,6 +1970,9 @@ export class Room {
       this.closeMapVote();
       this.state = 'lobby';
       this.zombie = null;
+      this.tourney = null;
+      if (this.hide) for (const p of this.players.values()) p.prop = null;
+      this.hide = null;
       if (this.zombieMode) this.assignTeams(); // zombiler lobide yine insan
       for (const p of this.players.values()) p.zombie = false;
       this.broadcastRoom();

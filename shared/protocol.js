@@ -67,6 +67,11 @@ export const MSG = {
   SPING: 'sping', // sunucunun ping ölçümü (ack ile)
   MAP_STATE: 'map_state', // {emp, ew, wake, tur:{hp,down,team,by,left,aim}, gl:[kırık cam], holo}: harita düzenekleri
   MAP_VOTE: 'map_vote', // istemci → sunucu: 'mapId' oy · sunucu → istemci: {o:[harita], c:[oy sayısı], done?, w?}
+  SET_BOT_LEVEL: 'set_bot_level', // 'easy' | 'normal' | 'hard' (sadece host, lobide)
+  TOURNEY: 'tourney', // turnuva durumu: {r: [[[a, b, kazanan], ...], ...], n: {id: isim}, cur: [tur, maç] | null, ka, kb, ph: 'duel'|'break'|'done', need}
+  HIDE_STATE: 'hide_state', // saklambaç: {left: saklanma süresinin kalanı (ms)}
+  SET_PROP: 'set_prop', // saklanan: dönüşeceği eşya ('barrel' | 'crate' | ...)
+  MAGNET: 'magnet', // {g, p:[x,y,z], ms, id}: mıknatıs bombası yere oturdu, ms boyunca çeker (id: atan)
   INFECT: 'infect', // {id, first?, last?}: zombi modu: oyuncu zombi oldu / ilk zombiler / son insan
   BUG: 'bug', // {id, o, tm, p, yaw, hp}: böcek yere indi (CHAOS haritası)
   BUGS: 'bugs', // {b: [[id, x, y, z, yaw], ...]} böceklerin konumu (10 Hz)
