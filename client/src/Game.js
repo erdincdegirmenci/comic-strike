@@ -23,6 +23,8 @@ import {
   ARROW,
   FLAG,
   ZOMBIE,
+  PROPS,
+  PROP_IDS,
 } from "@comic-strike/shared/constants.js";
 import { solidsOf } from "@comic-strike/shared/maps.js";
 import { stepGrenade, stepRocket, steerRocket, stepArrow } from "@comic-strike/shared/grenade.js";
@@ -31,6 +33,7 @@ import { carryOf, gadgetSolids, portalAt, moverPos, nightLevel, TURRET, PORTAL, 
 import { POWER } from "@comic-strike/shared/pickups.js";
 import { LocalPlayer } from "./player/LocalPlayer.js";
 import { RemotePlayer } from "./player/RemotePlayer.js";
+import { buildProp } from "./player/Props.js";
 import { Weapon } from "./player/Weapon.js";
 import { Effects } from "./fx/Effects.js";
 import { part } from "./fx/Toon.js";
@@ -59,15 +62,16 @@ const NADE_GEO = {
   frost: new THREE.BoxGeometry(0.17, 0.17, 0.17),
   bug: new THREE.SphereGeometry(0.12, 10, 6), // böcek kozası
   bouncer: new THREE.SphereGeometry(0.11, 12, 8), // zıplayan bomba
+  magnet: new THREE.TorusGeometry(0.1, 0.04, 8, 14, Math.PI), // at nalı mıknatıs
 };
-const NADE_COLOR = { decoy: "#f4a261", he: "#52b788", smoke: "#adb5bd", poison: "#7cb518", mine: "#4a4e3a", molotov: "#9c6644", bazooka: "#5c6b3a", flash: "#e9ecef", frost: "#7fd3f5", bug: "#3f8f3a", bouncer: "#ff4fa3" };
+const NADE_COLOR = { decoy: "#f4a261", he: "#52b788", smoke: "#adb5bd", poison: "#7cb518", mine: "#4a4e3a", molotov: "#9c6644", bazooka: "#5c6b3a", flash: "#e9ecef", frost: "#7fd3f5", bug: "#3f8f3a", bouncer: "#ff4fa3", magnet: "#d62828" };
 const _yAxis = new THREE.Vector3(0, 1, 0);
 // Uçan ok parçaları (+Y uçuş yönü)
 const ARROW_SHAFT = new THREE.CylinderGeometry(0.018, 0.018, 0.8, 6);
 const ARROW_HEAD = new THREE.ConeGeometry(0.045, 0.14, 6);
 const ARROW_FLETCH = new THREE.BoxGeometry(0.1, 0.16, 0.012);
 // Ateş sesi: silaha göre
-const SHOT_SOUND = { awp: "awp", shotgun: "shotgun", revolver: "revolver", cannon: "revolver" };
+const SHOT_SOUND = { awp: "awp", shotgun: "shotgun", revolver: "revolver", cannon: "revolver" , laser: "laser" };
 const MINE_LAMP = new THREE.SphereGeometry(0.035, 8, 6);
 const MINE_LAMP_ON = new THREE.MeshBasicMaterial({ color: "#ff2b2b" });
 const MINE_LAMP_OFF = new THREE.MeshBasicMaterial({ color: "#4a1010" });
@@ -80,6 +84,7 @@ const _dir = new THREE.Vector3();
 const _end = new THREE.Vector3();
 const _from = new THREE.Vector3();
 const _tmp = new THREE.Vector3();
+const _dir2 = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, "YXZ");
 const _mat = new THREE.Matrix4();
 
@@ -103,6 +108,7 @@ export class Game {
     this.drops = new Drops(this.scene, () => this.hud?.icons); // silah eşyaları HUD'un silah resimlerini kullanır
     this.marks = new Marks(this.scene);
     this.bugs = new Bugs(this.scene); // yerde koşan böcekler (CHAOS haritası)
+    this.magnetFields = new Map(); // çekim yapan mıknatıs bombaları
     this.killReplay = new KillReplay({ scene: this.scene, camera: this.camera, effects: this.effects, sfx: this.sfx, physics: this.physics, exclude: () => this.local.collider });
     this.ropes = new Ropes(this.scene);
     this.laserDot = new LaserDot(this.scene, this.weapon); // bazuka lazer noktası
@@ -229,6 +235,8 @@ export class Game {
     on(MSG.BUGS, (d) => this.bugs.sync(d.b));
     on(MSG.BUG_END, this.onBugEnd);
     on(MSG.INFECT, this.onInfect);
+    on(MSG.TOURNEY, this.onTourney);
+    on(MSG.MAGNET, this.onMagnet);
     on(MSG.MAP_VOTE, this.onMapVote);
     on(MSG.GUN, this.onGun);
     on(MSG.ARROWS, (d) => {
@@ -270,6 +278,7 @@ export class Game {
     this.timeLeft = s.tl;
     this.timeStamp = performance.now();
     if (s.z !== undefined) this.zombieLeft = s.z; // zombi modu: ilk enfeksiyona kalan ms (0: başladı)
+    if (s.hd !== undefined) this.hideLeft = s.hd; // saklambaç: saklanma süresinin kalanı (ms)
 
     for (const [
       id,
@@ -400,6 +409,18 @@ export class Game {
     const dist = _from.distanceTo(this.camera.position);
     if (d.w === "knife") {
       this.sfx.knife(Math.max(0, 1 - dist / 15));
+      return;
+    }
+    if (d.ch) {
+      // Lazer: o → es[0] → es[1] (sekme)
+      const w = WEAPONS[d.w];
+      let a = _from;
+      for (const e of d.es) {
+        _end.set(e[0], e[1], e[2]);
+        this.effects.beam(a, _end, w?.COLOR, 0.02 + (d.c ?? 1) * 0.03);
+        a = _tmp.copy(_end);
+      }
+      this.sfx.laser(Math.max(0, 1 - dist / 90) * 0.8);
       return;
     }
     for (const e of WEAPONS[d.w]?.SPRAY ? [] : (d.es ?? [d.e])) {
@@ -815,7 +836,8 @@ export class Game {
       const w = WEAPONS.molotov;
       this.effects.fire(_tmp, w.RADIUS, (d.rem ?? w.DURATION) / 1000);
       if (!d.rem) this.sfx.fireBurst(Math.max(0.05, 1 - dist / 50));
-    } else if (d.t === "he" || d.t === "mine" || d.t === "bazooka" || d.t === "bouncer") {
+    } else if (d.t === "he" || d.t === "mine" || d.t === "bazooka" || d.t === "bouncer" || d.t === "magnet") {
+      if (d.t === "magnet") this.removeMagnet(d.g);
       this.effects.explosion(_tmp);
       this.sfx.explosion(Math.max(0.05, 1 - dist / 70));
       if (dist < 14) this.shake = Math.max(this.shake, 0.5 * (1 - dist / 14));
@@ -1217,6 +1239,108 @@ export class Game {
     else showEnd();
   }
 
+  /** Saklambaçta dönüştüğüm eşya (saklanan değilsem null) */
+  get myProp() {
+    return this.mode === "hide" ? (this.roster?.get(this.myId)?.pr ?? null) : null;
+  }
+
+  /** Saklanma süresinin şu anki kalanı (ms) */
+  hideLeftNow(now) {
+    return this.state === "playing" ? Math.max(0, (this.hideLeft ?? 0) - (now - this.timeStamp)) : this.hideLeft ?? 0;
+  }
+
+  /** Saklanan: kendi eşyamı sahnede çiz (üçüncü şahıs), silah modelini gizle */
+  updateProp(now) {
+    const id = this.alive ? this.myProp : null;
+    document.body.classList.toggle("am-prop", !!id);
+    if (id !== (this.localPropId ?? null)) {
+      if (this.localProp) this.scene.remove(this.localProp);
+      this.localProp = id ? buildProp(id) : null;
+      this.localPropId = id;
+      if (this.localProp) this.scene.add(this.localProp);
+    }
+    if (!this.localProp) return;
+    this.localProp.position.copy(this.local.position);
+    this.localProp.rotation.y = this.local.yaw;
+    this.weapon.visible = false;
+  }
+
+  /** Saklanan: E (ya da dokunmatik düğme) ile sıradaki eşyaya dönüş */
+  handlePropInput() {
+    if (!this.input.pressed("KeyE")) return;
+    const cur = this.myProp;
+    const next = PROP_IDS[(PROP_IDS.indexOf(cur) + 1) % PROP_IDS.length];
+    const me = this.roster.get(this.myId);
+    if (me) me.pr = next; // anında değişsin; sunucu ROOM_STATE ile doğrular
+    this.net.emit(MSG.SET_PROP, next);
+    this.hud.flagNotice(`ŞİMDİ: ${PROPS[next].name}`, "good");
+    this.sfx.pickup();
+  }
+
+  /** Turnuva: düellodaki iki oyuncu (yoksa null) */
+  get duelists() {
+    const t = this.tourney;
+    if (!t?.cur || t.ph !== "duel") return null;
+    const m = t.r[t.cur[0]][t.cur[1]];
+    return [m[0], m[1]];
+  }
+
+  /** Turnuvada düelloda değilsem izleyiciyim */
+  get spectating() {
+    if (this.mode !== "tourney") return false;
+    const d = this.duelists;
+    return !d || !d.includes(this.myId);
+  }
+
+  /** İzleyici: tıklayınca / dokununca diğer düellocuya geç */
+  updateSpectate(input) {
+    if (!this.spectating) {
+      this.spectateId = null;
+      return;
+    }
+    const d = this.duelists;
+    if (!d) return;
+    if (!d.includes(this.spectateId)) this.spectateId = d[0];
+    if (input.mouseClicked || input.tapped) this.spectateId = this.spectateId === d[0] ? d[1] : d[0];
+    this.deathT = Math.max(this.deathT, 2);
+  }
+
+  /** Turnuva durumu: tablo, düello skoru; düelloda değilsem izleyici olurum */
+  onTourney(d) {
+    const prev = this.tourney;
+    this.tourney = d;
+    // Yeni biten maçları duyur
+    d.r.forEach((round, ri) =>
+      round.forEach((m, mi) => {
+        const was = prev?.r[ri]?.[mi]?.[2];
+        if (m[2] && m[2] !== "-" && !was && m[0] && m[1]) {
+          const name = m[2] === this.myId ? "SEN" : (d.n[m[2]] ?? "?");
+          this.hud.flagNotice(ri === d.r.length - 1 ? `ŞAMPİYON: ${name}!` : `${name} TURU GEÇTİ!`, m[2] === this.myId ? "good" : "bad");
+        }
+      }),
+    );
+    if (this.spectating && this.alive) {
+      // Düellom bitti (ya da hiç başlamadı): izleyiciye geç
+      this.alive = false;
+      this.weapon.visible = false;
+      this.killerId = null;
+      this.local.velocity.set(0, 0, 0);
+    }
+    const duel = this.duelists;
+    if (duel && (!prev || prev.ph !== "duel" || String(prev.cur) !== String(d.cur))) {
+      const me = duel.includes(this.myId);
+      const vs = `${d.n[duel[0]] ?? "?"} vs ${d.n[duel[1]] ?? "?"}`;
+      this.hud.flagNotice(me ? `SIRA SENDE! ${vs}` : `DÜELLO: ${vs}`, me ? "good" : "bad");
+      this.bracketUntil = performance.now() + 3500;
+    }
+  }
+
+  /** Turnuva turunun adı */
+  roundName(r, total) {
+    const left = total - r;
+    return left === 1 ? "FİNAL" : left === 2 ? "YARI FİNAL" : left === 3 ? "ÇEYREK FİNAL" : `${r + 1}. TUR`;
+  }
+
   /** Zombi modunda zombi miyim */
   get amZombie() {
     return this.mode === "zombie" && this.roster?.get(this.myId)?.z === 1;
@@ -1313,7 +1437,12 @@ export class Game {
     this.flags.setup(this.mode === "ctf" ? info.flagBases : null);
     this.killReplay.stop();
     this.mapVote = null;
+    this.clearMagnets();
+    this.laserStart = 0;
     this.zombieLeft = 0;
+    this.hideLeft = 0;
+    this.tourney = null;
+    this.spectateId = null;
     this.hud.setMapVote(null);
     this.hud.setZombie(false);
     this.hud.setMode(this.mode);
@@ -1335,6 +1464,11 @@ export class Game {
     this.hud.replayBanner(null);
     this.hud.setZombie(false);
     this.hud.setMapVote(null);
+    this.clearMagnets();
+    if (this.localProp) this.scene.remove(this.localProp);
+    this.localProp = null;
+    this.localPropId = null;
+    document.body.classList.remove("am-prop");
     this.input.gameActive = false;
     for (const r of this.remotes.values()) this.removeRemote(r);
     this.remotes.clear();
@@ -1422,7 +1556,7 @@ export class Game {
     _fwd.setFromMatrixColumn(_mat, 2).negate();
   }
 
-  fire(now, heavy = false) {
+  fire(now, heavy = false, charge = 0) {
     const w = this.weapon.def;
     this.protectedUntil = 0; // ateş eden doğuş korumasını kaybeder (sunucuyla aynı)
     // Sapma, ateşten ÖNCEKİ duruma göre hesaplanmalı: AWP ateş edince dürbün kapanıyor,
@@ -1496,6 +1630,12 @@ export class Game {
         this.shotVisual(w, i < 5);
       }
       this.net.emit(MSG.SHOOT, { d: [r3(base.x), r3(base.y), r3(base.z)], ds });
+      return recoil();
+    }
+    if (w.CHARGE) {
+      // Lazer: ışın sekerek çizilir; dolma oranını sunucu süreyle sınırlar
+      this.laserVisual(w, charge);
+      this.net.emit(MSG.SHOOT, { d: [r3(_dir.x), r3(_dir.y), r3(_dir.z)], c: r2(charge) });
       return recoil();
     }
     this.shotVisual(w, true);
@@ -1663,6 +1803,8 @@ export class Game {
     }
     this.chargeStart = 0;
     wp.charge = 0;
+    if (w.CHARGE) return this.handleLaser(now);
+    this.laserStart = 0; // lazerden başka silaha geçince dolum sıfırlanır
 
     const trigger = w.AUTO ? input.mouseDown : input.mouseClicked;
     if (trigger) {
@@ -1684,6 +1826,143 @@ export class Game {
       now - wp.lastShot > 300
     )
       this.reload(now);
+  }
+
+  // ---------------- Lazer tüfeği ----------------
+
+  /** Lazerin dolma oranı 0..1 */
+  get laserCharge() {
+    const w = this.weapon.def;
+    return this.laserStart && w.CHARGE ? Math.min(1, (performance.now() - this.laserStart) / w.CHARGE_TIME) : 0;
+  }
+
+  /** Sol tık basılı: dolar · bırak: ateş (yeterince dolduysa) · sağ tık: iptal */
+  handleLaser(now) {
+    const input = this.input;
+    const wp = this.weapon;
+    const w = wp.def;
+    if (!input.mouseDown && !input.mouseClicked) this.laserCancel = false;
+    if (input.rightClicked && this.laserStart) {
+      this.laserStart = 0;
+      this.laserCancel = true;
+    }
+    if (input.mouseDown && !this.laserStart && !this.laserCancel) {
+      if (wp.canFire(now)) this.laserStart = now;
+      else if (input.mouseClicked && wp.ammo[w.id] === 0 && !wp.reloading) {
+        this.sfx.empty();
+        this.reload(now);
+      }
+    }
+    // Dolarken hafif vızıltı (dolma arttıkça tizleşir)
+    if (this.laserStart && now - (this.laserHumAt ?? 0) > 120) {
+      this.laserHumAt = now;
+      this.sfx.laserCharge(this.laserCharge);
+    }
+    if (this.laserStart && !input.mouseDown) {
+      const c = this.laserCharge;
+      this.laserStart = 0;
+      if (c >= w.MIN_CHARGE && wp.canFire(now)) this.fire(now, false, c);
+    }
+    if (wp.ammo[w.id] === 0 && !wp.reloading && now - wp.lastShot > 300) this.reload(now);
+  }
+
+  /** Yerel lazer görüntüsü: _dir yönünde ışın, duvara çarparsa yansır (sunucuyla aynı kural) */
+  laserVisual(w, c) {
+    _from.copy(_eye).addScaledVector(_right, 0.16 * this.weapon.side).addScaledVector(_up, -0.14).addScaledVector(_fwd, 0.5);
+    _tmp.copy(_eye);
+    _dir2.copy(_dir);
+    let range = w.RANGE;
+    const width = 0.02 + c * 0.03;
+    for (let b = 0; b <= w.BOUNCES; b++) {
+      const hit = this.physics.raycast(_tmp, _dir2, range, this.local.collider);
+      let dist = hit ? hit.distance : range;
+      // Rakibe çarptıysa orada durur
+      this.raycaster.set(_tmp, _dir2);
+      this.raycaster.far = dist;
+      const bodies = [...this.remotes.values()].filter((r) => r.alive && r.visible && (this.ff || this.isEnemy(r))).map((r) => r.body);
+      const ph = bodies.length ? this.raycaster.intersectObjects(bodies, true)[0] : null;
+      if (ph) dist = ph.distance;
+      _end.copy(_tmp).addScaledVector(_dir2, dist);
+      this.effects.beam(b === 0 ? _from : _tmp, _end, w.COLOR, width);
+      if (ph || !hit || b === w.BOUNCES) break;
+      this.effects.impact(hit.point, hit.normal);
+      const n = hit.normal;
+      const k = _dir2.x * n.x + _dir2.y * n.y + _dir2.z * n.z;
+      _dir2.set(_dir2.x - 2 * k * n.x, _dir2.y - 2 * k * n.y, _dir2.z - 2 * k * n.z).normalize();
+      _tmp.copy(_end).addScaledVector(n, 0.03);
+      range -= dist;
+    }
+  }
+
+  // ---------------- Mıknatıs bombası ----------------
+
+  /** Mıknatıs yere oturdu: bombayı sabitle, çekim alanını göster */
+  onMagnet(d) {
+    const g = this.grenades.get(d.g);
+    if (g) {
+      g.held = true;
+      g.sim.p = [...d.p];
+      g.sim.v = [0, 0, 0];
+      g.mesh.position.set(d.p[0], d.p[1], d.p[2]);
+    }
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(WEAPONS.magnet.RADIUS, 0.08, 6, 48),
+      new THREE.MeshBasicMaterial({ color: "#d62828", transparent: true, opacity: 0.6, depthWrite: false }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(d.p[0], d.p[1] + 0.1, d.p[2]);
+    this.scene.add(ring);
+    this.magnetFields.set(d.g, { ring, p: d.p, until: performance.now() + d.ms, owner: d.id, born: performance.now() });
+    _tmp.set(d.p[0], d.p[1], d.p[2]);
+    this.sfx.magnetHum(Math.max(0, 1 - _tmp.distanceTo(this.camera.position) / 40));
+  }
+
+  /** Çekim: alan daralır gibi görünür; yerel oyuncu rakipse merkeze çekilir */
+  updateMagnets(now) {
+    const pull = this.local.pull;
+    pull.x = pull.z = 0;
+    for (const [id, f] of this.magnetFields) {
+      const k = Math.max(0, Math.min(1, (now - f.born) / (f.until - f.born)));
+      f.ring.scale.setScalar(1 - k * 0.85);
+      f.ring.material.opacity = 0.35 + 0.35 * Math.abs(Math.sin(now / 90));
+      if (now > f.until + 400) {
+        this.removeMagnet(id);
+        continue;
+      }
+      if (!this.alive || now > f.until || f.owner === this.myId) continue;
+      const owner = this.roster.get(f.owner);
+      if (!owner || !(this.ff || isSolo(this.mode) || owner.team !== this.team)) continue;
+      const p = this.local.position;
+      const dx = f.p[0] - p.x;
+      const dz = f.p[2] - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > WEAPONS.magnet.RADIUS || dist < 0.5 || Math.abs(f.p[1] - p.y) > 3) continue;
+      // Arada duvar varsa çekmez (sunucuyla aynı)
+      _tmp.set(f.p[0], f.p[1] + 0.3, f.p[2]);
+      this.local.eye(_end);
+      _dir2.subVectors(_end, _tmp);
+      const len = _dir2.length();
+      _dir2.normalize();
+      if (this.physics.raycast(_tmp, _dir2, len, this.local.collider)) continue;
+      pull.x += (dx / dist) * WEAPONS.magnet.PULL;
+      pull.z += (dz / dist) * WEAPONS.magnet.PULL;
+      this.shake = Math.max(this.shake, 0.08);
+    }
+  }
+
+  removeMagnet(id) {
+    const f = this.magnetFields.get(id);
+    if (!f) return;
+    this.scene.remove(f.ring);
+    f.ring.geometry.dispose();
+    f.ring.material.dispose();
+    this.magnetFields.delete(id);
+  }
+
+  clearMagnets() {
+    for (const id of [...(this.magnetFields?.keys() ?? [])]) this.removeMagnet(id);
+    this.magnetFields = new Map();
+    if (this.local) this.local.pull.x = this.local.pull.z = 0;
   }
 
   // ---------------- Yay ----------------
@@ -1761,8 +2040,13 @@ export class Game {
     const input = this.input;
     const playing = this.state === "playing";
     const frozen = this.alive && performance.now() < this.frozenUntil;
-    const controls = input.locked && this.alive && playing && !this.chatting && !frozen;
-    if (frozen) this.local.velocity.x = this.local.velocity.z = 0;
+    // Saklambaç: arayanlar saklanma süresi bitene kadar kör ve hareketsiz
+    const hideWait = this.mode === "hide" && !this.myProp && this.alive && this.hideLeftNow(now) > 0;
+    const controls = input.locked && this.alive && playing && !this.chatting && !frozen && !hideWait;
+    if (frozen || hideWait) this.local.velocity.x = this.local.velocity.z = 0;
+    this.updateProp(now);
+    this.updateMagnets(now);
+    this.updateSpectate(input);
 
     this.updateTrain();
     this.updateGadgets(dt, controls);
@@ -1788,7 +2072,8 @@ export class Game {
       this.local.landed = 0;
     }
 
-    if (controls) this.handleWeaponInput(now);
+    if (controls && this.myProp) this.handlePropInput(); // saklananın silahı yok: E ile eşya değiştirir
+    else if (controls) this.handleWeaponInput(now);
     else {
       this.weapon.aiming = false;
       this.drawStart = 0;
@@ -2008,6 +2293,7 @@ export class Game {
           stepRocket(g.sim, solids);
           continue;
         }
+        if (g.held) continue; // mıknatıs yere oturdu: sunucu yerini söyledi
         const bounced = g.sim.bounces ?? 0;
         stepGrenade(g.sim, g.mine ? this.solids : solids, WEAPONS[g.t]?.BOUNCE);
         // Zıplayan bomba: her sert sekmede "boing"
@@ -2085,7 +2371,17 @@ export class Game {
       this.killReplay.update(dt); // tekrar kamerası kendi yönetir
       return;
     }
-    if (this.alive) {
+    if (this.alive && this.myProp) {
+      // Saklanan kendini dışarıdan görür: kamera eşyanın arkasında ve biraz yukarıda
+      l.eye(_tmp);
+      _tmp.y -= 0.6;
+      _dir.set(Math.sin(l.yaw) * Math.cos(l.pitch), -Math.sin(l.pitch) + 0.25, Math.cos(l.yaw) * Math.cos(l.pitch)).normalize();
+      let back = 3.4;
+      const wall = this.physics.raycast(_tmp, _dir, back, this.local.collider);
+      if (wall) back = Math.max(0.3, wall.distance - 0.2);
+      cam.position.copy(_tmp).addScaledVector(_dir, back);
+      cam.rotation.set(l.pitch, l.yaw, 0);
+    } else if (this.alive) {
       l.eye(cam.position);
       cam.rotation.set(l.pitch, l.yaw, 0);
     } else {
@@ -2097,7 +2393,8 @@ export class Game {
         l.position.y + PLAYER.EYE - k * 1.2,
         l.position.z,
       );
-      const killer = this.killerId ? this.remotes.get(this.killerId) : null;
+      // Turnuvada düelloda değilsen kamera seçtiğin düellocuyu izler
+      const killer = this.killerId ? this.remotes.get(this.killerId) : this.spectateId ? this.remotes.get(this.spectateId) : null;
       if (
         killer &&
         killer.visible &&
@@ -2202,6 +2499,16 @@ export class Game {
         if (!lead || sc > lead.sc) lead = { name: p.name, sc };
       }
       hud.setFfaScores(score(this.myId), lead?.sc ?? 0, lead?.name ?? "-", this.scoreLimit);
+    } else if (this.mode === "tourney") {
+      const t = this.tourney;
+      const duel = this.duelists;
+      const label = duel
+        ? `${t.n[duel[0]] ?? "?"} vs ${t.n[duel[1]] ?? "?"} · ${this.roundName(t.cur[0], t.r.length)} · İLK ${t.need} ÖLDÜREN`
+        : "SIRADAKİ DÜELLO HAZIRLANIYOR…";
+      hud.setTourneyScores(t?.ka ?? 0, t?.kb ?? 0, label);
+    } else if (this.mode === "hide") {
+      const left = this.hideLeftNow(now);
+      hud.setHideScores(this.scores.red, this.scores.blue, Math.ceil(left / 1000));
     } else if (this.mode === "zombie") {
       const left = this.state === "playing" ? Math.max(0, (this.zombieLeft ?? 0) - (now - this.timeStamp)) : 0;
       hud.setZombieScores(this.scores.red, this.scores.blue, Math.ceil(left / 1000), this.state === "countdown");
@@ -2224,7 +2531,7 @@ export class Game {
     hud.setTime(this.timeLeft - elapsed);
     const scoped = this.alive && wp.scope > 0;
     hud.setScope(scoped);
-    hud.setCharge(this.alive ? (this.chargeStart ? this.charge : wp.def.kind === "bow" ? wp.draw : 0) : 0);
+    hud.setCharge(this.alive ? (this.chargeStart ? this.charge : wp.def.kind === "bow" ? wp.draw : wp.def.CHARGE ? this.laserCharge : 0) : 0);
     const b = this.blind;
     // Flaş: önce tam beyaz, sürenin son yarısında yavaşça açılır
     hud.setBlind(this.alive && b && now < b.until ? b.k * Math.min(1, (b.until - now) / (b.ms * 0.55)) : 0);
@@ -2275,7 +2582,7 @@ export class Game {
       prot ? Math.ceil((this.protectedUntil - now) / 1000) : null,
     );
 
-    if (!this.alive && this.state === "playing") {
+    if (!this.alive && this.state === "playing" && !this.spectating) {
       hud.respawn(
         Math.max(0, Math.ceil((this.respawnAt - now) / 1000)),
         this.killedBy,
@@ -2284,7 +2591,15 @@ export class Game {
       );
     } else hud.respawn(null);
 
-    const showBoard = this.input.down("Tab") && this.state !== "ended";
+    // Turnuva tablosu: düellolar arasında, yeni düello başlarken ve Tab basılıyken
+    const t = this.mode === "tourney" && this.state !== "ended" ? this.tourney : null;
+    hud.setBracket(t && (t.ph === "break" || now < (this.bracketUntil ?? 0) || this.input.down("Tab")) ? t : null, this.myId, (r) => this.roundName(r, t.r.length));
+    const sp = this.spectating && this.state === "playing" ? this.remotes.get(this.spectateId) : null;
+    hud.setSpectate(sp ? `İZLİYORSUN: ${sp.name}` : null);
+    // Saklambaç: arayan gözünü kapatmış bekler, saklanan saklanacak yer arar
+    const hl = this.mode === "hide" && this.alive ? this.hideLeftNow(now) : 0;
+    hud.setHideVeil(hl > 0 ? (this.myProp ? "prop" : "hunter") : null, Math.ceil(hl / 1000), this.myProp ? PROPS[this.myProp]?.name : null);
+    const showBoard = this.input.down("Tab") && this.state !== "ended" && this.mode !== "tourney"; // turnuvada Tab tabloyu gösterir
     if (showBoard) {
       const rows = [...this.roster.values()].map((p) => {
         const s = this.stats.get(p.id) ?? { k: 0, d: 0, a: 0, rtt: 0 };
