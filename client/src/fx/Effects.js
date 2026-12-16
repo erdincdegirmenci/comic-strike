@@ -246,6 +246,7 @@ function wordTexture(text, color) {
 }
 
 const _p = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 
 export class Effects {
   constructor(scene) {
@@ -397,6 +398,7 @@ export class Effects {
     it.obj.visible = false;
     if (it.kind === 'sprite') this.spritePool.push(it.obj);
     else if (it.kind === 'line') this.tracerPool.push(it.obj);
+    else if (it.kind === 'beam') (this.beamPool ??= []).push(it.obj);
     else if (it.kind === 'scorch') this.scorchPool.push(it.obj);
   }
 
@@ -554,6 +556,29 @@ export class Effects {
     l.material.opacity = 1;
     l.visible = true;
     this.items.push({ obj: l, life: 0.07, max: 0.07, line: true, kind: 'line' });
+  }
+
+  /** Lazer ışını: from → to kalın parlayan çizgi (kısa sürede söner) */
+  beam(from, to, color = '#4cf2ff', width = 0.035) {
+    let m = this.beamPool?.pop();
+    if (!m) {
+      m = new THREE.Mesh(
+        new THREE.CylinderGeometry(1, 1, 1, 6, 1, true),
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      m.frustumCulled = false;
+      m.renderOrder = 9;
+      this.scene.add(m);
+    }
+    const len = from.distanceTo(to);
+    _p.subVectors(to, from).normalize();
+    m.quaternion.setFromUnitVectors(_up, _p);
+    m.position.copy(from).lerp(to, 0.5);
+    m.scale.set(width, Math.max(0.01, len), width);
+    m.material.color.set(color);
+    m.material.opacity = 1;
+    m.visible = true;
+    this.items.push({ obj: m, life: 0.35, max: 0.35, line: true, kind: 'beam' });
   }
 
   poof(pos) {

@@ -77,6 +77,8 @@ export class Weapon {
     this.buildGrenade("decoy", "#f4a261");
     this.buildBug();
     this.buildGrenade("bouncer", "#ff4fa3");
+    this.buildLaser();
+    this.buildMagnet();
     this.buildBow();
     this.computeAdsHeights();
     this.hand = 1; // 1 sağ el, -1 sol el
@@ -540,6 +542,29 @@ export class Weapon {
       m.fixed(B(0.1, 0.1, 0.26), TEAM_INFO.red.color, 0.03, -0.12, 0.27, 0.2),
     );
     this.muzzleFlash(m, -o.body / 2 - o.barrel + 0.02);
+  }
+
+  /** Lazer tüfeği: beyaz gövde, camgöbeği bobinler, parlayan namlu ucu */
+  buildLaser() {
+    const m = this.model("laser");
+    this.longGun(m, { body: 0.4, barrel: 0.22, color: "#e9f1f7" });
+    for (let i = 0; i < 3; i++)
+      m.add(new THREE.TorusGeometry(0.045, 0.012, 6, 14), "#4cf2ff", 0, 0, -0.2 - i * 0.07); // bobinler
+    m.add(new THREE.SphereGeometry(0.028, 10, 8), "#4cf2ff", 0, 0.012, -0.47); // namlu ucu
+    m.add(B(0.03, 0.04, 0.14), "#4a5568", 0, 0.07, 0.0); // nişangah
+    m.mag = m.add(B(0.05, 0.1, 0.08), "#4cf2ff", 0, -0.09, -0.04); // pil
+    m.add(B(0.05, 0.09, 0.2), "#cbd5e0", 0, -0.02, 0.27); // dipçik
+    this.reloadRig(m);
+  }
+
+  /** Mıknatıs bombası: kırmızı at nalı mıknatıs, gümüş uçlar */
+  buildMagnet() {
+    const m = this.model("magnet");
+    m.add(new THREE.TorusGeometry(0.045, 0.018, 8, 16, Math.PI), "#d62828", 0, 0.045, -0.02);
+    for (const sx of [-1, 1]) m.add(B(0.036, 0.04, 0.036), "#dfe7ef", sx * 0.045, 0.025, -0.02);
+    m.add(B(0.09, 0.08, 0.1), SKIN, 0, -0.04, 0.05);
+    this.sleeves.push(m.add(B(0.1, 0.1, 0.26), TEAM_INFO.red.color, 0.02, -0.07, 0.24, 0.2));
+    m.group.position.set(-0.02, 0.06, 0);
   }
 
   buildCarbine() {

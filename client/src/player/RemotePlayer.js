@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TEAM_INFO, CHARACTERS, FLAG } from '@comic-strike/shared/constants.js';
 import { part, toon } from '../fx/Toon.js';
+import { buildProp } from './Props.js';
 
 // Tüm oyuncuların paylaştığı geometriler
 const G = {
@@ -26,7 +27,7 @@ const G = {
 const iceMat = new THREE.MeshBasicMaterial({ color: '#a8e6ff', transparent: true, opacity: 0.45, depthWrite: false });
 const iceEdgeMat = new THREE.LineBasicMaterial({ color: '#e8fbff' });
 const iceEdges = new THREE.EdgesGeometry(G.ice);
-const NADE_COLOR = { decoy: '#f4a261', he: '#52b788', smoke: '#adb5bd', poison: '#7cb518', mine: '#4a4e3a', molotov: '#9c6644', flash: '#e9ecef', frost: '#7fd3f5', bug: '#3f8f3a', bouncer: '#ff4fa3' };
+const NADE_COLOR = { decoy: '#f4a261', he: '#52b788', smoke: '#adb5bd', poison: '#7cb518', mine: '#4a4e3a', molotov: '#9c6644', flash: '#e9ecef', frost: '#7fd3f5', bug: '#3f8f3a', bouncer: '#ff4fa3', magnet: '#d62828' };
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
 
 function lerpAngle(a, b, k) {
@@ -178,6 +179,7 @@ export class RemotePlayer {
     const bazooka = simple(0.95, '#5c6b3a', -1.17, -0.04, 0.14);
     const flamer = simple(0.6, '#c4493d', -0.82, -0.12, 0.12);
     const freezer = simple(0.6, '#7fd3f5', -0.82, -0.12, 0.12);
+    const laser = simple(0.68, '#e9f1f7', -0.9, -0.12, 0.09);
     // Yay: dikey, kavisli ahşap kollar ve ip
     const bow = holder(-0.55);
     for (const sgn of [1, -1]) {
@@ -200,7 +202,7 @@ export class RemotePlayer {
     bowString.position.set(0.02, -0.08, -0.34);
     bow.add(grip, bowString);
     this.guns = {
-      flamer, freezer, flash: nade, frost: nade, decoy: nade, bug: nade, bouncer: nade,
+      flamer, freezer, flash: nade, frost: nade, decoy: nade, bug: nade, bouncer: nade, magnet: nade, laser,
       rifle, awp, knife, he: nade, smoke: nade, poison: nade, mine: nade, molotov: nade,
       carbine, smg, lmg, popper, cannon, revolver, shotgun, bazooka, bow,
     };
@@ -234,6 +236,7 @@ export class RemotePlayer {
 
   setInfo(info) {
     this.name = info.name;
+    this.setProp(info.pr ?? null);
     const zombie = info.z === 1;
     if (this.char !== info.char || this.zombie !== zombie) {
       this.char = info.char;
@@ -254,6 +257,16 @@ export class RemotePlayer {
       this.tag.material.map = nameTexture(info.name, t.color);
       this.tag.material.needsUpdate = true;
     }
+  }
+
+  /** Saklambaç: oyuncu bir eşyaya dönüştü (null: normal görünüm) */
+  setProp(id) {
+    if ((this.propId ?? null) === id) return;
+    this.propId = id;
+    if (this.propMesh) this.root.remove(this.propMesh);
+    this.propMesh = id ? buildProp(id) : null;
+    if (this.propMesh) this.root.add(this.propMesh);
+    this.body.visible = !id;
   }
 
   setFriendly(friendly) {
@@ -297,6 +310,7 @@ export class RemotePlayer {
 
   respawn(p, yaw) {
     this.alive = true;
+    if (this.propMesh) this.propMesh.scale.setScalar(1);
     this.lastEvent = performance.now();
     this.buffer.length = 0;
     this.root.position.set(p[0], p[1], p[2]);
@@ -310,6 +324,12 @@ export class RemotePlayer {
   update(renderT, dt, carry) {
     if (this.alive === false) {
       this.deadT += dt;
+      if (this.propMesh) {
+        // Vurulan eşya: kısa sürede kaybolur
+        this.propMesh.scale.setScalar(Math.max(0.01, 1 - this.deadT * 3));
+        if (this.deadT > 0.4) this.root.visible = false;
+        return;
+      }
       this.ice.visible = false;
       const k = Math.min(1, this.deadT / 0.35);
       this.body.rotation.x = k * 1.45;
@@ -383,7 +403,11 @@ export class RemotePlayer {
 
     // Doğuş koruması: karakter yanıp söner (vurulamaz)
     const prot = (b.flags & FLAG.PROTECTED) !== 0;
-    this.body.visible = !prot || Math.floor(performance.now() / 110) % 2 === 0;
+    this.body.visible = !this.propMesh && (!prot || Math.floor(performance.now() / 110) % 2 === 0);
+    if (this.propMesh) {
+      this.propMesh.scale.setScalar(1);
+      this.shadow.visible = false;
+    }
   }
 
   muzzleWorld(target) {

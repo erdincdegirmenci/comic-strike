@@ -22,6 +22,10 @@ export class Input {
     this.gameActive = false;
     this.autoFullscreen = true; // oyuna girince tam ekran (ayarlardan kapatılabilir)
     this.onLockChange = null;
+    // Dokunmatik cihaz (telefon / tablet): fare kilidi yok, ekrandaki düğmeler kullanılır (ui/Touch.js).
+    // Adres çubuğuna ?touch=1 / ?touch=0 yazarak zorlanabilir.
+    const q = new URLSearchParams(location.search).get('touch');
+    this.touch = q === '1' || (q !== '0' && matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0);
 
     const isTyping = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
 
@@ -80,6 +84,7 @@ export class Input {
       this.dy += e.movementY;
     });
     document.addEventListener('pointerlockchange', () => {
+      if (this.touch) return;
       this.locked = document.pointerLockElement === this.canvas;
       if (this.locked) this.wantLock = false;
       if (!this.locked) this.clear();
@@ -110,6 +115,7 @@ export class Input {
 
   endFrame() {
     this.pressedKeys.clear();
+    this.tapped = false;
     this.mouseClicked = false;
     this.rightClicked = false;
     this.middleClicked = false;
@@ -163,8 +169,50 @@ export class Input {
     }
   }
 
+  // ---------------- Dokunmatik düğmeler (ui/Touch.js) ----------------
+
+  /** Sanal tuş: klavyede basılmış gibi */
+  virtualKey(code, down) {
+    if (down) {
+      if (!this.keys.has(code)) this.pressedKeys.add(code);
+      this.keys.add(code);
+    } else this.keys.delete(code);
+  }
+
+  /** Sanal fare tuşu: 0 sol (ateş), 2 sağ (nişan) */
+  virtualMouse(button, down) {
+    if (button === 0) {
+      if (down && !this.mouseDown) this.mouseClicked = true;
+      this.mouseDown = down;
+    } else if (button === 2) {
+      if (down && !this.rightDown) this.rightClicked = true;
+      this.rightDown = down;
+    }
+  }
+
+  /** Parmakla bakış */
+  addLook(dx, dy) {
+    if (!this.locked) return;
+    this.dx += dx;
+    this.dy += dy;
+  }
+
   /** Pointer Lock ister. Kullanıcı tıklaması içinde çağrılmalı. */
   lock() {
+    if (this.touch) {
+      // Dokunmatikte fare kilidi yok: oyun "kilitli" sayılır, ekran düğmeleri devreye girer
+      try {
+        if (!document.fullscreenElement && this.autoFullscreen) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+        screen.orientation?.lock?.('landscape').catch?.(() => {});
+      } catch {
+        /* desteklenmiyor */
+      }
+      if (!this.locked) {
+        this.locked = true;
+        this.onLockChange?.(true);
+      }
+      return;
+    }
     // Sıra önemli: tarayıcı tam ekran isteğinde tıklama iznini "harcıyor". Önce tam ekran istenince
     // fare kilidi reddediliyor ve oyuncu bir kez daha tıklamak zorunda kalıyordu. Önce fare kilidi.
     this.wantLock = true;
@@ -192,6 +240,14 @@ export class Input {
 
   unlock() {
     this.wantLock = false;
+    if (this.touch) {
+      if (this.locked) {
+        this.locked = false;
+        this.clear();
+        this.onLockChange?.(false);
+      }
+      return;
+    }
     if (document.pointerLockElement) document.exitPointerLock();
   }
 }

@@ -6,6 +6,8 @@ import {
   TEAMS,
   isEnemy,
   ARROW,
+  BOT_LEVELS,
+  HIDE,
 } from "@comic-strike/shared/constants.js";
 import { stepGrenade, throwVelocity, bowSpeed, bowPower } from "@comic-strike/shared/grenade.js";
 import { castShot } from "./HitScan.js";
@@ -278,6 +280,9 @@ const BOT = {
 };
 
 /** Silaha göre botun durmak istediği uzaklık */
+/** Odanın bot zorluk seviyesine göre çarpanlar */
+const levelOf = (room) => BOT_LEVELS[room.botLevel] ?? BOT_LEVELS.normal;
+
 const preferredRange = (w) => (w.kind === "melee" ? 1.2 : w.SPRAY ? 4.5 : w.PELLETS ? 6 : w.kind === "bow" ? 22 : 12);
 
 /**
@@ -355,6 +360,7 @@ export class BotBrain {
   }
 
   onSpawn() {
+    this.hideSpot = null; // saklambaç: saklanacağı yer (ilk hedef seçiminde)
     this.flight = null; // zıplama pedinden uçuş
     this.nextNade = Date.now() + 5000 + Math.random() * 8000;
     this.pitExit = null;
@@ -428,6 +434,15 @@ export class BotBrain {
   destination() {
     const room = this.room;
     const p = this.p;
+    // Saklambaç: saklanan bot seçtiği köşeye gidip orada kıpırdamadan durur
+    if (room.hide && p.prop) {
+      if (!this.hideSpot) {
+        const pts = room.spawnPoints(p);
+        this.hideSpot = pts[Math.floor(Math.random() * pts.length)];
+      }
+      const h = this.hideSpot;
+      return Math.hypot(h[0] - p.pos[0], h[2] - p.pos[2]) < 0.8 ? p.pos : [h[0], h[1], h[2]];
+    }
     // Havuza / tünele düştüyse bulunduğu seviyedeki en yakın merdivenden çık
     const exits = room.map.botExits;
     if (exits && p.pos[1] < -0.3) {
@@ -612,18 +627,27 @@ export class BotBrain {
       return;
     }
     const blind = now < p.blindUntil;
+    // Saklambaç: arayanlar saklanma süresi bitene kadar gözü kapalı bekler
+    if (room.hide && !room.hide.canMove(p, now)) {
+      p.flags = 0;
+      this.target = null;
+      p.record(now);
+      return;
+    }
 
     // --- Hedef seçimi: görünen en yakın rakip ---
     let enemy = null;
     let ed = Infinity;
     // Sahte kopyalar da rakip gibi görünür (kendi kopyası hariç)
     for (const o of [...room.players.values(), ...room.decoys.values()]) {
+      if (p.prop) break; // saklanan bot kimseye saldırmaz, sadece saklanır
       if (!o.alive || o.owner === p || !isEnemy(o, p) || now < o.protectedUntil) continue;
       const d = Math.hypot(
         o.pos[0] - p.pos[0],
         o.pos[1] - p.pos[1],
         o.pos[2] - p.pos[2],
       );
+      if (o.prop && d > HIDE.BOT_SPOT) continue; // eşyaya dönüşmüş saklananı ancak yakından fark eder
       if (!blind && d < ed && this.canSee(o)) {
         ed = d;
         enemy = o;
@@ -636,7 +660,7 @@ export class BotBrain {
       this.aimPos = enemy ? [...enemy.pos] : null;
     } else if (enemy) {
       // Nişan hedefi gerçek konumu gecikmeli izler: hareket eden oyuncuyu vurmak zorlaşır
-      const k = Math.min(1, dt / BOT.TRACK_LAG);
+      const k = Math.min(1, dt / (BOT.TRACK_LAG * levelOf(room).track));
       for (let i = 0; i < 3; i++) this.aimPos[i] += (enemy.pos[i] - this.aimPos[i]) * k;
     }
 
@@ -779,7 +803,7 @@ export class BotBrain {
     const w = WEAPONS[p.weapon];
     if (w.kind === "gun" && !(p.ammo[w.id] > 0) && !p.reloadUntil)
       room.onReload(p.id);
-    if (!enemy || now - this.seenAt < BOT.REACTION) return;
+    if (!enemy || now - this.seenAt < BOT.REACTION * levelOf(this.room).react) return;
     if (this.tryNade(now, enemy, ed)) return;
     if (w.kind === "melee") {
       if (ed < w.RANGE && now >= p.lastShot) {
@@ -806,7 +830,7 @@ export class BotBrain {
       const a = this.aimPos ?? enemy.pos;
       const aim = aimArrow(e, [a[0], a[1] + 1.1, a[2]], room.map);
       if (!aim) return;
-      const err = (BOT.AIM_ERR + (moved ? BOT.AIM_ERR_MOVING : 0)) * (1.6 - this.skill) * 0.8;
+      const err = (BOT.AIM_ERR + (moved ? BOT.AIM_ERR_MOVING : 0)) * (1.6 - this.skill) * 0.8 * levelOf(this.room).aim;
       for (let i = 0; i < 3; i++) aim.d[i] += (Math.random() - 0.5) * 2 * err;
       room.onShoot(p.id, { d: aim.d, c: aim.c, a: types[Math.floor(Math.random() * types.length)] });
       p.lastShot = now + w.FIRE_INTERVAL * 2 + Math.random() * 600;
@@ -817,20 +841,20 @@ export class BotBrain {
     const a = this.aimPos ?? enemy.pos;
     const t = [
       a[0],
-      a[1] + (Math.random() < BOT.HEAD_CHANCE ? 1.5 : 1.0),
+      a[1] + (enemy.prop ? 0.45 : Math.random() < BOT.HEAD_CHANCE * levelOf(this.room).head ? 1.5 : 1.0),
       a[2],
     ];
     const d = [t[0] - e[0], t[1] - e[1], t[2] - e[2]];
     const len = Math.hypot(d[0], d[1], d[2]);
     // Nişan hatası: uzaklık, hareket ve beceriye göre
     const err =
-      (BOT.AIM_ERR + (moved ? BOT.AIM_ERR_MOVING : 0)) * (1.6 - this.skill);
+      (BOT.AIM_ERR + (moved ? BOT.AIM_ERR_MOVING : 0)) * (1.6 - this.skill) * levelOf(this.room).aim;
     for (let i = 0; i < 3; i++)
       d[i] = d[i] / len + (Math.random() - 0.5) * 2 * err;
     room.onShoot(p.id, { d });
     // Otomatik silahlarda biraz daha yavaş ateş + kısa seriler halinde
     if (w.AUTO) {
-      p.lastShot = now + w.FIRE_INTERVAL * BOT.EXTRA_INTERVAL;
+      p.lastShot = now + w.FIRE_INTERVAL * BOT.EXTRA_INTERVAL * levelOf(this.room).rate;
       if (++this.burst >= BOT.BURST) {
         this.burst = 0;
         const [lo, hi] = BOT.BURST_PAUSE;

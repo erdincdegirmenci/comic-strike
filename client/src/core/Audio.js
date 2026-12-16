@@ -334,6 +334,26 @@ export class Sfx {
   }
 
   /** Zıplama pedi */
+  /** Lazer tüfeği: yükselen-düşen "pyuuu" */
+  laser(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'sawtooth', from: 1800, to: 220, gain: 0.22 * volume, decay: 0.28 });
+    this.tone({ type: 'sine', from: 2600, to: 900, gain: 0.18 * volume, decay: 0.18 });
+  }
+
+  /** Lazer dolarken kısa vızıltı (k: dolma oranı) */
+  laserCharge(k = 0) {
+    if (!this.ready) return;
+    this.tone({ type: 'triangle', from: 300 + k * 900, to: 340 + k * 1000, gain: 0.06, decay: 0.08 });
+  }
+
+  /** Mıknatıs alanı: kalın uğultu */
+  magnetHum(volume = 1) {
+    if (!this.ready || volume <= 0.01) return;
+    this.tone({ type: 'sawtooth', from: 70, to: 140, gain: 0.25 * volume, decay: 1.6 });
+    this.tone({ type: 'sine', from: 220, to: 440, gain: 0.12 * volume, decay: 1.6 });
+  }
+
   boing() {
     if (!this.ready) return;
     this.tone({ type: 'sine', from: 180, to: 880, gain: 0.3, decay: 0.32 });

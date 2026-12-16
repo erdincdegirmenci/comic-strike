@@ -89,3 +89,30 @@ export function castShot(origin, dir, solids, targets, range, pad = 0) {
   const point = [origin[0] + dir[0] * best, origin[1] + dir[1] * best, origin[2] + dir[2] * best];
   return { player, head, leg, point, distance: best };
 }
+
+/**
+ * Işının çarptığı noktadaki duvarın yüzey normali (çarpılan kutunun en yakın yüzü). Bulamazsa null.
+ * Lazerin sekmesi için: nokta castShot'un döndürdüğü çarpma noktasıdır.
+ */
+export function surfaceNormal(point, solids, eps = 0.03) {
+  let best = null;
+  let bd = Infinity;
+  for (const b of solids) {
+    if (point[0] < b.min[0] - eps || point[0] > b.max[0] + eps || point[1] < b.min[1] - eps || point[1] > b.max[1] + eps || point[2] < b.min[2] - eps || point[2] > b.max[2] + eps) continue;
+    for (let a = 0; a < 3; a++) {
+      const dMin = Math.abs(point[a] - b.min[a]);
+      const dMax = Math.abs(point[a] - b.max[a]);
+      if (dMin < bd) {
+        bd = dMin;
+        best = [0, 0, 0];
+        best[a] = -1;
+      }
+      if (dMax < bd) {
+        bd = dMax;
+        best = [0, 0, 0];
+        best[a] = 1;
+      }
+    }
+  }
+  return bd <= eps ? best : null;
+}

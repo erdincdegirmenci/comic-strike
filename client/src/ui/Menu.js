@@ -140,6 +140,8 @@ export class Menu {
           : w.id === 'decoy' ? `${w.DURATION / 1000} sn kopya · ${w.COUNT} ADET`
           : w.ROCKET ? `PATLAMA ${w.DAMAGE} · ${w.RADIUS} m · ${w.MAG_SIZE}+${w.RESERVE} ROKET`
           : w.PELLETS ? `${w.PELLETS}×${w.DAMAGE} SAÇMA · ŞARJÖR ${w.MAG_SIZE}+${w.RESERVE}`
+          : w.CHARGE ? `HASAR ${w.DAMAGE_MIN}–${w.DAMAGE} · SEKER · PİL ${w.MAG_SIZE}+${w.RESERVE}`
+          : w.PULL_MS ? `ÇEKER ${w.RADIUS} m · HASAR ${w.DAMAGE}`
           : w.kind === 'gun'
           ? `HASAR ${w.DAMAGE} · ŞARJÖR ${w.MAG_SIZE}+${w.RESERVE} · ${Math.round(60000 / w.FIRE_INTERVAL)} RPM`
           : w.id === 'he' ? `HASAR ${w.DAMAGE} · ${w.RADIUS} m`
@@ -175,6 +177,10 @@ export class Menu {
       : w.id === 'decoy' ? `Düştüğü yerde ${w.DURATION / 1000} sn senin kopyan durur · rakipler ve botlar ateş eder · ${w.COUNT} ADET · basılı tut, uzağa at`
       : w.ROCKET
       ? `Roket çarptığı yerde patlar · ${w.DAMAGE} HASAR · ETKİ ALANI ${w.RADIUS} m · ŞARJÖR ${w.MAG_SIZE} · YEDEK ${w.RESERVE} · kendine de zarar verir`
+      : w.CHARGE
+      ? `Sol tık basılı: dolar (${w.CHARGE_TIME / 1000} sn'de tam) · bırak: ateş · HASAR ${w.DAMAGE_MIN}–${w.DAMAGE} (doluluğa göre) · ışın duvardan ${w.BOUNCES} kez seker · PİL ${w.MAG_SIZE} · YEDEK ${w.RESERVE}`
+      : w.PULL_MS
+      ? `Yere oturunca ${w.PULL_MS / 1000} sn boyunca ${w.RADIUS} m içindeki rakipleri merkezine çeker, sonra ${w.BLAST} m alanda ${w.DAMAGE} hasarla patlar · basılı tut, uzağa at`
       : w.PELLETS
       ? `${w.PELLETS} saçma × ${w.DAMAGE} HASAR (yakında en fazla ${w.PELLETS * w.DAMAGE}) · ${w.FALLOFF[0]} m'den sonra hasar düşer · ŞARJÖR ${w.MAG_SIZE} · YEDEK ${w.RESERVE}`
       : w.kind === 'gun'
@@ -451,6 +457,7 @@ export class Menu {
           this.changeLimit(key, op);
         } else if (a.startsWith('map-')) this.net.emit(MSG.SET_MAP, a.slice(4));
         else if (a.startsWith('mode-')) this.net.emit(MSG.SET_MODE, a.slice(5));
+        else if (a.startsWith('botlevel-')) this.net.emit(MSG.SET_BOT_LEVEL, a.slice(9));
     }
   }
 
@@ -661,6 +668,22 @@ export class Menu {
       for (const b of document.querySelectorAll('#limit-score-presets .preset')) b.classList.toggle('active', Number(b.dataset.value) === scoreVal);
       for (const b of document.querySelectorAll('#limit-time-presets .preset')) b.classList.toggle('active', Number(b.dataset.value) === rs.limits.time);
       $('limits-hint').textContent = isHost ? 'Puan ya da süre — hangisi önce gelirse' : 'Sınırları host seçer';
+      // Turnuva: düello sınırları sabit (ilk 3 öldüren, düello başına 2 dk), lobide seçilecek bir şey yok
+      if (rs.mode === 'tourney') {
+        $('limit-score-label').textContent = 'DÜELLO';
+        $('limit-score-desc').textContent = 'Her düello 1v1 · 3 öldürmeye ilk ulaşan ya da 2 dk sonunda önde olan kazanır';
+        $('limit-score').textContent = 'İLK 3 ÖLDÜREN';
+        for (const b of document.querySelectorAll('#limits-pick button')) b.disabled = true;
+      }
+      // Saklambaç: puan sınırı yok, sadece süre
+      if (rs.mode === 'hide') {
+        $('limit-score-label').textContent = 'KAZANMA';
+        $('limit-score-desc').textContent = 'Süre bitince bir saklanan bile kaldıysa SAKLANANLAR, kalmadıysa ARAYANLAR kazanır';
+        $('limit-score').textContent = 'SAKLAN / BUL';
+        for (const b of document.querySelectorAll('#limits-pick button')) {
+          if (b.dataset.action?.startsWith('limit-score')) b.disabled = true;
+        }
+      }
       // Zombi: puan sınırı yok, sadece süre: süre biterken bir insan bile hayattaysa insanlar kazanır
       if (rs.mode === 'zombie') {
         $('limit-score-label').textContent = 'KAZANMA';
@@ -692,7 +715,10 @@ export class Menu {
     const ffa = isSolo(rs.mode) || rs.mode === 'zombie';
     document.querySelector('#screen-lobby .teams').classList.toggle('ffa', ffa);
     document.querySelector('#screen-lobby .team.red h3').textContent = rs.mode === 'zombie'
-      ? 'OYUNCULAR — MAÇ BAŞLAYINCA BİRİ ZOMBİ OLUR' : ffa ? 'OYUNCULAR — HERKES HERKESE RAKİP' : 'RED TEAM';
+      ? 'OYUNCULAR — MAÇ BAŞLAYINCA BİRİ ZOMBİ OLUR'
+      : rs.mode === 'tourney' ? 'OYUNCULAR — 1v1 ELEME TURNUVASI'
+      : ffa ? 'OYUNCULAR — HERKES HERKESE RAKİP' : rs.mode === 'hide' ? '🙈 SAKLANANLAR' : 'RED TEAM';
+    document.querySelector('#screen-lobby .team.blue h3').textContent = rs.mode === 'hide' ? '🔦 ARAYANLAR' : 'BLUE TEAM';
     for (const team of ['red', 'blue']) {
       const list = $(`list-${team}`);
       list.replaceChildren();
@@ -737,6 +763,11 @@ export class Menu {
     $('bot-row').classList.toggle('hidden', !isHost);
     $('btn-addbot').disabled = rs.players.length >= rs.maxPlayers;
     $('btn-rmbot').disabled = !rs.players.some((p) => p.bot);
+    // Bot zorluğu: herkes görür, sadece host lobide değiştirir
+    for (const b of $('bot-level').children) {
+      b.classList.toggle('active', b.dataset.level === (rs.botLevel ?? 'normal'));
+      b.disabled = !isHost || rs.state !== 'lobby';
+    }
 
     const ready = $('btn-ready');
     ready.classList.toggle('hidden', isHost);

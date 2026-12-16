@@ -2,7 +2,7 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>COMIC STRIKE WEB</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%92%A5%3C/text%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -211,6 +211,12 @@
             <button id="btn-addbot" class="btn small" data-action="add-bot">+ BOT EKLE</button>
             <button id="btn-rmbot" class="btn small alt" data-action="remove-bot">− BOT ÇIKAR</button>
             <span class="small bot-hint">Botları sürükleyip diğer takıma bırakabilirsin</span>
+            <span class="small">ZORLUK</span>
+            <span id="bot-level" class="bot-level">
+              <button class="btn small" data-action="botlevel-easy" data-level="easy">KOLAY</button>
+              <button class="btn small" data-action="botlevel-normal" data-level="normal">NORMAL</button>
+              <button class="btn small" data-action="botlevel-hard" data-level="hard">ZOR</button>
+            </span>
           </div>
           <div class="ff-row">
             <span class="small">TAKIM ATEŞİ</span>
@@ -271,6 +277,9 @@
       <div id="flag-msg"></div>
       <div id="replay-banner" class="hidden"></div>
       <div id="zombie-veil" class="hidden"></div>
+      <div id="hide-veil" class="hidden"></div>
+      <div id="bracket" class="hidden"></div>
+      <div id="spectate-bar" class="hidden"></div>
       <div id="flag-carry" class="hidden">🚩 BAYRAK SENDE — ÜSSÜNE GÖTÜR! <small id="flag-carry-hint"></small></div>
 
       <canvas id="minimap"></canvas>
