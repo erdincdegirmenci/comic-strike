@@ -15,7 +15,9 @@ html, body { height: 100%; overflow: hidden; background: #8ecae6; }
 body { font-family: var(--font); color: var(--ink); letter-spacing: 1px; user-select: none; }
 .hidden { display: none !important; }
 
-#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+/* 100vh değil: iOS Safari'de 100vh adres çubuğu dahil en uzun boydur, tuval görünür alandan taşar ve
+   görüntünün ortası (atışın gittiği yer) ekrandaki nişangâhın altına kayar */
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* Çizgi roman nokta deseni + vinyet (tek CSS katmanı, GPU maliyeti yok) */
 #halftone {
@@ -431,16 +433,42 @@ body.am-prop #weapons, body.am-prop #ammo, body.am-prop #crosshair { display: no
 #touch-ui.hidden { display: none; }
 .t-look { position: absolute; top: 0; right: 0; bottom: 0; width: 55%; }
 .t-stick { position: absolute; left: 0; bottom: 0; width: 45%; height: 70%; }
-.t-base { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; left: 110px; top: 70%; border-radius: 50%;
-  border: 3px solid rgba(43, 33, 24, 0.6); background: rgba(255, 249, 235, 0.25); opacity: 0.55; }
-.t-base.active { opacity: 1; }
-.t-knob { position: absolute; left: 30px; top: 30px; width: 60px; height: 60px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ink); }
+/* Joystick: kesik mürekkep halkası + noktalı kâğıt düğme */
+.t-base { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; left: 110px; top: 70%;
+  border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%; border: 3px dashed rgba(47, 39, 33, 0.75);
+  background: radial-gradient(rgba(47, 39, 33, 0.18) 1.2px, transparent 1.5px) 0 0 / 7px 7px, rgba(246, 239, 221, 0.28);
+  opacity: 0.6; }
+.t-base.active { opacity: 1; border-style: solid; }
+.t-knob { position: absolute; left: 31px; top: 31px; width: 56px; height: 56px; border-radius: 48% 52% 46% 54% / 54% 46% 52% 48%;
+  border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, transparent 19%), radial-gradient(rgba(47, 39, 33, 0.22) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--yellow); }
+
+/* Düğmeler: el çizimi kâğıt rozet, sert mürekkep gölgesi, içinde mürekkep ikon + Bangers etiket */
 .t-buttons { position: absolute; right: 14px; bottom: 14px; width: 270px; height: 250px; pointer-events: none; }
-.t-btn { position: absolute; pointer-events: auto; width: 54px; height: 54px; border-radius: 50%; font-size: 22px; font-family: var(--font);
-  background: rgba(255, 249, 235, 0.8); border: 3px solid var(--ink); color: var(--ink); touch-action: none; padding: 0; }
-.t-btn.on, .t-btn.latched { background: var(--yellow); }
-.t-btn.fire { width: 92px; height: 92px; font-size: 38px; right: 0; bottom: 40px; background: rgba(230, 57, 70, 0.85); }
+.t-btn { position: absolute; pointer-events: auto; width: 56px; height: 56px; padding: 0; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  font-family: var(--font); color: var(--ink); letter-spacing: 0.5px;
+  background: radial-gradient(rgba(47, 39, 33, 0.14) 1px, transparent 1.3px) 0 0 / 5px 5px, rgba(246, 239, 221, 0.92);
+  border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  border-radius: 50% 46% 52% 48% / 46% 52% 48% 54%; transition: transform 0.05s, box-shadow 0.05s; }
+.t-btn:nth-child(odd) { border-radius: 46% 54% 48% 52% / 52% 46% 54% 48%; }
+.t-btn svg { width: 32px; height: 32px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.t-btn svg .fill-k { fill: var(--ink); }
+.t-btn svg .fill-w { fill: #fff; }
+.t-btn svg .fill-y { fill: var(--yellow); }
+.t-btn svg .fill-r { fill: var(--red); }
+.t-btn svg .fill-g { fill: var(--green); }
+.t-btn.on, .t-btn.latched { background: radial-gradient(rgba(47, 39, 33, 0.18) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--yellow); }
+.t-btn.on { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.t-btn.latched { transform: rotate(-6deg); }
+/* Ateş: büyük kırmızı rozet, içinde patlama yıldızı */
+.t-btn.fire { width: 94px; height: 94px; right: 0; bottom: 40px; border-width: 4px; box-shadow: 4px 4px 0 var(--ink);
+  background: radial-gradient(rgba(47, 39, 33, 0.2) 1.3px, transparent 1.6px) 0 0 / 6px 6px, var(--red); }
+.t-btn.fire svg { width: 66px; height: 66px; stroke-width: 1.6; }
+.t-btn.fire.on { background: radial-gradient(rgba(47, 39, 33, 0.2) 1.3px, transparent 1.6px) 0 0 / 6px 6px, #d65a4b; transform: translate(3px, 3px) scale(0.96); box-shadow: 1px 1px 0 var(--ink); }
+.t-btn.fire.on svg { transform: rotate(14deg) scale(1.08); }
 .t-btn.aim { right: 100px; bottom: 10px; }
+.t-btn.aim.latched { background: radial-gradient(rgba(47, 39, 33, 0.18) 1px, transparent 1.3px) 0 0 / 5px 5px, #8fb8de; }
 .t-btn.jump { right: 12px; bottom: 148px; }
 .t-btn.crouch { right: 100px; bottom: 76px; }
 .t-btn.reload { right: 74px; bottom: 140px; }
@@ -449,11 +477,26 @@ body.am-prop #weapons, body.am-prop #ammo, body.am-prop #crosshair { display: no
 .t-btn.knife { right: 136px; bottom: 160px; }
 .t-btn.hook { right: 214px; bottom: 140px; }
 .t-btn.use { right: 214px; bottom: 74px; }
-.t-btn.score { position: fixed; top: 10px; right: 62px; width: 44px; height: 44px; font-size: 18px; }
-.t-btn.pause { position: fixed; top: 10px; right: 12px; width: 44px; height: 44px; font-size: 18px; }
-.t-rotate { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; background: rgba(20, 20, 20, 0.9);
-  color: var(--paper); font-size: 28px; z-index: 9; }
+.t-btn.score { position: fixed; top: 10px; right: 62px; width: 44px; height: 44px; }
+.t-btn.pause { position: fixed; top: 10px; right: 12px; width: 44px; height: 44px; }
+.t-btn.score svg, .t-btn.pause svg { width: 24px; height: 24px; }
+/* Telefon dik tutulunca: yan çevir uyarısı (yazılı panel, dönen telefon çizimi) */
+.t-rotate { display: none; position: fixed; inset: 0; z-index: 9; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(rgba(20, 20, 20, 0.35) 1.2px, transparent 1.5px) 0 0 / 6px 6px, rgba(20, 20, 20, 0.82); }
 @media (orientation: portrait) { #touch-ui .t-rotate { display: flex; } }
+body.rotate-ok #touch-ui .t-rotate { display: none; }
+.t-rotate-box { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 320px; padding: 18px 22px 16px; text-align: center;
+  background: var(--paper); border: 4px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); transform: rotate(-1.5deg);
+  border-radius: 255px 18px 225px 16px / 16px 225px 18px 255px; }
+.t-rotate-box b { font-size: 34px; line-height: 1; color: var(--red); -webkit-text-stroke: 1.2px var(--ink); letter-spacing: 1.5px; }
+.t-rotate-box small { font-family: system-ui, sans-serif; font-weight: 600; font-size: 14px; letter-spacing: 0; color: #4a4038; }
+.t-rotate-box .btn { margin-top: 6px; }
+.t-rotate-phone { width: 96px; height: 96px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.t-rotate-phone .phone { fill: #fff; transform-origin: 32px 30px; animation: phoneTurn 2.2s ease-in-out infinite; }
+.t-rotate-phone .scr { fill: #8ecae6; stroke-width: 2; }
+.t-rotate-phone .phone circle { fill: var(--ink); stroke: none; }
+.t-rotate-phone .tip { fill: var(--yellow); }
+@keyframes phoneTurn { 0%, 20% { transform: rotate(0); } 55%, 80% { transform: rotate(90deg); } 100% { transform: rotate(0); } }
 /* Dokunmatikte klavye ipuçları ve sağ üstteki pencere düğmesi gizlenir, HUD biraz küçülür */
 body.touch .fs-btn, body.touch-play #chat-hint, body.touch-play .hint-keys { display: none; }
 body.touch-play #weapons { display: none; }
@@ -801,3 +844,60 @@ canvas#game { touch-action: none; }
 #respawn-cam { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; color: #555; }
 #respawn-cam:empty { display: none; }
 #pause-note { max-width: 420px; margin: 0 auto 10px; line-height: 1.35; color: var(--red); }
+
+/* ---------------- Telefon / küçük ekran ----------------
+   Panel küçültme (zoom) telefonda kapalı (Menu.setupPanelFit); bunun yerine düzen ekrana uyar,
+   sığmayan kısım dikeyde kaydırılır. */
+#screen-loadout, #screen-controls { overflow-y: auto; justify-content: safe center; padding: 8px 0; }
+.loadout-panel { max-width: 96vw; }
+.controls-panel { max-width: 96vw; }
+
+@media (max-width: 900px), (max-height: 560px) {
+  .panel { padding: 12px 14px; box-shadow: 6px 6px 0 var(--ink); }
+  .panel h2 { font-size: 30px; margin-bottom: 2px; }
+
+  /* Silah seçimi: kartlar ekran genişliğine göre kendiliğinden sütunlara dağılır */
+  .loadout-panel { width: 96vw; gap: 8px; }
+  .lo-grid { grid-template-columns: 1fr; gap: 8px; }
+  .lo-cards[data-cat] { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+  .lo-card { padding: 5px 7px; min-width: 0; }
+  .lo-card b { font-size: 15px; overflow-wrap: break-word; line-height: 1.1; }
+  .lo-card span { font-size: 11px; line-height: 1.25; overflow-wrap: break-word; }
+  .lo-card i { font-size: 11px; overflow-wrap: break-word; }
+  .lo-row h3 { font-size: 16px; }
+  .lo-preview { min-height: 0; gap: 10px; padding: 2px 10px 2px 2px; }
+  #lo-canvas { width: 150px; height: 76px; }
+  .lo-info b { font-size: 22px; }
+  .lo-info span, .lo-info i { font-size: 12px; }
+  .lo-foot { flex-wrap: wrap; gap: 8px; }
+  .lo-foot .btn { min-width: 0; flex: 1 1 200px; }
+  .btn.big { font-size: 28px; }
+
+  /* Kontroller */
+  .controls-panel { width: 96vw; padding: 12px 14px; }
+  .ctl-row { font-size: 14px; }
+  .ctl-keys kbd { min-width: 40px; font-size: 13px; padding: 4px 6px 6px; }
+}
+
+/* Dar (dik) telefon ekranı: lobi tek sütuna yakın, kartlar 2'li */
+@media (max-width: 600px) {
+  .lobby { width: 96vw; gap: 10px; }
+  .lobby-head { align-items: start; }
+  #lobby-code { font-size: 40px; letter-spacing: 5px; }
+  .teams { gap: 6px; }
+  .vs { font-size: 28px; }
+  .team { padding: 6px; }
+  .team h3 { font-size: 20px; }
+  .team li { font-size: 16px; padding: 3px 6px; overflow: hidden; }
+  .teams.ffa ul { grid-template-columns: 1fr; }
+  #mode-pick { grid-template-columns: repeat(2, 1fr) !important; }
+  #map-pick { grid-template-columns: repeat(2, 1fr); }
+  .map-card { padding: 12px 4px; font-size: 16px; }
+  #limits-pick { flex-direction: column; }
+  .stepper b { min-width: 90px; font-size: 24px; }
+  .status { font-size: 17px; }
+  .lo-cards[data-cat] { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .lo-preview { flex-direction: column; align-items: stretch; padding: 4px 8px 8px; }
+  #lo-canvas { width: 100%; height: 90px; }
+  .controls-panel .ctl-row { flex-wrap: wrap; }
+}

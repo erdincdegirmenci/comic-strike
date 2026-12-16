@@ -3,20 +3,37 @@
  * farkını bilmez. Sol alt: hareket joystick'i (sonuna kadar itince koşar). Ekranın sağ yarısı:
  * parmakla bakış. Sağ altta düğmeler. ⏸ menüyü açar.
  */
+// Çizgi roman tarzı mürekkep ikonlar (24x24, kalın yuvarlak uçlu çizgi; dolgu renkleri CSS'ten gelir)
+const S = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const ICONS = {
+  // Ateş: patlama yıldızı
+  fire: S('<path class="fill-y" d="M12 1.8l2.1 5.3 5.2-2.6-2.1 5.4 5.6 1.3-5.1 2.9 3.5 4.5-5.7-.9.2 5.7L12 19l-3.7 4.4.2-5.7-5.7.9 3.5-4.5-5.1-2.9 5.6-1.3-2.1-5.4 5.2 2.6z"/><circle class="fill-r" cx="12" cy="12.4" r="3.4"/>'),
+  aim: S('<circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle class="fill-k" cx="12" cy="12" r="1.6"/>'),
+  jump: S('<path class="fill-w" d="M12 2.5l7 8h-4.2v6.5H9.2v-6.5H5z"/><path d="M7 20.5h2.5M10.8 21.8h2.4M14.5 20.5H17"/>'),
+  crouch: S('<path class="fill-w" d="M12 17.5l7-7.5h-4.2V3H9.2v7H5z"/><path d="M3.5 21.5h17"/>'),
+  reload: S('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path class="fill-k" d="M20.5 3v6.2h-6.2z"/>'),
+  swap: S('<path d="M3.5 8.5h15M14.5 4.5l4 4-4 4"/><path d="M20.5 15.5h-15M9.5 11.5l-4 4 4 4"/>'),
+  nade: S('<circle class="fill-g" cx="11" cy="14.5" r="6.8"/><path d="M8 12.5c.8-1 1.8-1.5 3-1.5"/><path class="fill-k" d="M9 6.2h5.5v2.6H9z"/><path d="M14.5 7c2.4-.4 4.6.7 5 3"/><circle cx="18.6" cy="4.4" r="2"/>'),
+  knife: S('<path class="fill-w" d="M3 21l9.6-9.6 2.5 2.5C10 20 6 21.5 3 21z"/><path class="fill-k" d="M13.6 10.4l2.8-2.8 2.5 2.5-2.8 2.8z"/><path d="M17.6 6.4l3-3"/>'),
+  hook: S('<path d="M12 2v10.5a4.5 4.5 0 1 1-9 0V11"/><path class="fill-k" d="M1 12.5l2-4.5 2 4.5z"/><path d="M12 2h8.5" stroke-dasharray="2 2.4"/>'),
+  use: S('<path class="fill-w" d="M8 21v-3.5L4.6 13c-.9-1.3 1-2.8 2.2-1.6L9 13.6V4.8c0-1.6 2.4-1.6 2.4 0V11V3.6c0-1.6 2.4-1.6 2.4 0V11V5c0-1.6 2.4-1.6 2.4 0v6.5V7.3c0-1.6 2.3-1.6 2.3 0V15c0 3-1.7 4.6-3 6z"/>'),
+  score: S('<path class="fill-y" d="M7 3.5h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5H4c0 3 1.5 4.6 3.6 4.8M17 5h3c0 3-1.5 4.6-3.6 4.8M12 13v4M8 21h8M9.5 17.5h5"/>'),
+  pause: S('<path class="fill-k" d="M6.5 4h4v16h-4zM13.5 4h4v16h-4z"/>'),
+};
 const BUTTONS = [
-  // [kimlik, yazı, tür, değer, sınıf]  tür: key (basılı tut), tap (tek basış), mouse, toggle
-  ['fire', '🔫', 'mouse', 0, 'big fire'],
-  ['aim', '🎯', 'mouse-toggle', 2, 'aim'],
-  ['jump', '⤒', 'key', 'Space', 'jump'],
-  ['crouch', '⤓', 'toggle', 'KeyC', 'crouch'],
+  // [kimlik, erişilebilirlik adı, tür, değer, sınıf]  tür: key (basılı tut), tap (tek basış), mouse, toggle
+  ['fire', 'ATEŞ', 'mouse', 0, 'big fire'],
+  ['aim', 'NİŞAN', 'mouse-toggle', 2, 'aim'],
+  ['jump', 'ZIPLA', 'key', 'Space', 'jump'],
+  ['crouch', 'EĞİL', 'toggle', 'KeyC', 'crouch'],
   ['reload', 'R', 'tap', 'KeyR', 'reload'],
-  ['swap', '⇄', 'tap', 'KeyQ', 'swap'],
-  ['nade', '💣', 'tap', 'Digit4', 'nade'],
-  ['knife', '🔪', 'tap', 'Digit3', 'knife'],
-  ['hook', '🪝', 'tap', 'KeyF', 'hook'],
+  ['swap', 'Q', 'tap', 'KeyQ', 'swap'],
+  ['nade', 'BOMBA', 'tap', 'Digit4', 'nade'],
+  ['knife', 'BIÇAK', 'tap', 'Digit3', 'knife'],
+  ['hook', 'KANCA', 'tap', 'KeyF', 'hook'],
   ['use', 'E', 'tap', 'KeyE', 'use'],
-  ['score', '☰', 'key', 'Tab', 'score'],
-  ['pause', '⏸', 'pause', null, 'pause'],
+  ['score', null, 'key', 'Tab', 'score'],
+  ['pause', null, 'pause', null, 'pause'],
 ];
 const LOOK_SENS = 1.7; // parmağın 1 pikseli farenin kaç pikseli gibi
 const RUN_AT = 0.92; // joystick bu kadar itilince koşar
@@ -54,14 +71,30 @@ export class TouchControls {
       b.type = 'button';
       b.className = `t-btn ${cls}`;
       b.dataset.id = id;
-      b.textContent = label;
+      b.setAttribute('aria-label', label ?? id);
+      b.innerHTML = ICONS[id]; // sadece ikon: etiketler çeviride uzayıp düğmeden taşıyordu
       this.bindButton(b, kind, value);
       pad.append(b);
     }
     root.append(pad);
+    // Dik tutulunca uyarı: yazılı çizgi roman paneli (dönen telefon çizimi + açıklama). "DİKEY DEVAM ET"
+    // ile bu oturumda bir daha çıkmaz.
     const rotate = document.createElement('div');
     rotate.className = 't-rotate';
-    rotate.textContent = '📱↻ Telefonu yan çevir';
+    rotate.innerHTML = `<div class="t-rotate-box">
+      <svg class="t-rotate-phone" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="arc" d="M50 14a26 26 0 0 1 6 22"/><path class="tip" d="M58.5 30.5l-2.5 7-5.5-5z"/>
+        <g class="phone"><rect x="20" y="8" width="24" height="44" rx="5"/><rect class="scr" x="24" y="14" width="16" height="30" rx="1.5"/><circle cx="32" cy="48" r="1.6"/></g>
+      </svg>
+      <b>TELEFONU YAN ÇEVİR</b>
+      <small>Yatay ekranda görüş daha geniş, kontroller daha rahat</small>
+      <button type="button" class="btn small">DİKEY DEVAM ET</button>
+    </div>`;
+    rotate.querySelector('button').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.body.classList.add('rotate-ok');
+    });
+    for (const ev of ['touchstart', 'touchmove', 'pointerdown']) rotate.addEventListener(ev, (e) => e.stopPropagation());
     root.append(rotate);
     document.body.append(root);
     this.root = root;

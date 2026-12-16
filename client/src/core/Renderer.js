@@ -135,6 +135,9 @@ export class Renderer {
     this.resizeListeners = [];
     this.applyQuality(settings.quality);
     window.addEventListener('resize', () => this.resize());
+    // Telefonda adres çubuğu açılıp kapanınca / döndürünce boyut bazen gecikmeli güncellenir
+    window.visualViewport?.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 300));
     this.resize();
   }
 

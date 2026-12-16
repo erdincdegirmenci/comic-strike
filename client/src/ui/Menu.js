@@ -317,6 +317,9 @@ export class Menu {
       const panel = panels[this.current];
       if (!panel) return;
       panel.style.zoom = '1';
+      // Telefon ve dik ekranda küçültme yok: düzen CSS ile ekrana uyar, sığmayan kısım kaydırılır
+      // (zoom dar ekranda paneli daha da daraltıp yazıları taşırıyordu)
+      if (Math.min(window.innerWidth, window.innerHeight) < 600 || window.innerHeight > window.innerWidth) return;
       const w = panel.offsetWidth + 24, h = panel.offsetHeight + 24; // gölge ve eğiklik payı
       const z = Math.max(0.35, Math.min(1, (window.innerHeight - 16) / h, (window.innerWidth - 8) / w));
       panel.style.zoom = z.toFixed(3);
@@ -717,8 +720,8 @@ export class Menu {
     document.querySelector('#screen-lobby .team.red h3').textContent = rs.mode === 'zombie'
       ? 'OYUNCULAR — MAÇ BAŞLAYINCA BİRİ ZOMBİ OLUR'
       : rs.mode === 'tourney' ? 'OYUNCULAR — 1v1 ELEME TURNUVASI'
-      : ffa ? 'OYUNCULAR — HERKES HERKESE RAKİP' : rs.mode === 'hide' ? '🙈 SAKLANANLAR' : 'RED TEAM';
-    document.querySelector('#screen-lobby .team.blue h3').textContent = rs.mode === 'hide' ? '🔦 ARAYANLAR' : 'BLUE TEAM';
+      : ffa ? 'OYUNCULAR — HERKES HERKESE RAKİP' : rs.mode === 'hide' ? 'SAKLANANLAR' : 'RED TEAM';
+    document.querySelector('#screen-lobby .team.blue h3').textContent = rs.mode === 'hide' ? 'ARAYANLAR' : 'BLUE TEAM';
     for (const team of ['red', 'blue']) {
       const list = $(`list-${team}`);
       list.replaceChildren();
