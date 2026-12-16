@@ -1,6 +1,6 @@
 # COMIC STRIKE WEB
 
-Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı ve Zombi modları; 11 harita, 24 silah ve bomba, maç sonu en iyi öldürme tekrarı, yerden toplanan eşyalar, pratik botları, oda kodu ile lobi, sunucu doğrulamalı hasar ve skor.
+Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. 8 oyun modu (Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı, Zombi, Turnuva, Saklambaç), 11 harita, 26 silah ve bomba, maç sonu en iyi öldürme tekrarı, yerden toplanan eşyalar, zorluk seçilebilen pratik botları, oda kodu ile lobi, sunucu doğrulamalı hasar ve skor. **Telefon ve tablette dokunmatik kontrollerle** oynanır, **Türkçe / İngilizce** dil desteği vardır.
 
 ![Şehir Arenası](docs/images/sehir-arenasi.jpg)
 
@@ -8,7 +8,7 @@ Tarayıcıda oynanan, çizgi roman görünümlü multiplayer FPS. Takım Savaş�
 
 https://comic-strike.onrender.com/
 
-Linke tıkla, tarayıcıdan oyuna gir. Kurulum gerekmez.
+Linke tıkla, tarayıcıdan oyuna gir. Kurulum gerekmez. Bilgisayarda klavye-fareyle, telefonda ve tablette ekrandaki dokunmatik kontrollerle oynanır.
 
 Sunucu bir süre kullanılmazsa uyku moduna geçebilir. İlk açılışta sayfa yüklenirken biraz bekleyebilirsin (yaklaşık 30-50 saniye).
 
@@ -19,40 +19,49 @@ Sunucunun ayakta olup olmadığını şuradan görebilirsin: https://comic-strik
 | | |
 | :---: | :---: |
 | ![Ana menü](docs/images/menu.jpg) | ![Lobi](docs/images/lobi.jpg) |
-| **Ana menü:** isim, karakter, açık odalar | **Lobi:** takımlar, mod, harita, maç sonu sınırları, botlar |
-| ![Silah seçimi](docs/images/silah-secimi.jpg) | ![Havuz Partisi](docs/images/havuz-partisi.jpg) |
-| **Silah seçimi:** dönen 3B önizleme ve değerler | **Havuz Partisi** |
-| ![Sıfır Yerçekimi: cam koridor](docs/images/sifir-yercekimi-cam-koridor.jpg) | ![Sıfır Yerçekimi: reaktör](docs/images/sifir-yercekimi-reaktor.jpg) |
-| **Sıfır Yerçekimi:** cam koridor | **Sıfır Yerçekimi:** B bölgesi, reaktör odası |
-| ![Dev Oda](docs/images/dev-oda.jpg) | ![NEO-İST Fabrika](docs/images/neo-ist-fabrika.jpg) |
-| **Dev Oda:** kitaplığın üst rafından görünüm | **NEO-İST Fabrika:** robot fabrikasının kapısı, hologram pano |
-| ![NEO-İST Fabrika: içerisi](docs/images/neo-ist-fabrika-ici.jpg) | ![NEO-İST Fabrika: üretim hatası](docs/images/neo-ist-alarm.jpg) |
-| **NEO-İST Fabrika:** yürüyen bantlar, robot kollar, uyuyan dev mech, portallar ve taret | **NEO-İST Fabrika:** üretim hatası alarmı, fabrikadan çıkan robotlar ve lazer kapı |
-| ![NEO-İST Fabrika: çatılar](docs/images/neo-ist-cati.jpg) | ![NEO-İST Fabrika: gece](docs/images/neo-ist-gece.jpg) |
-| **NEO-İST Fabrika:** kule çatısından cam köprü ve neon şehir | **NEO-İST Fabrika:** gece çökünce yanan sokak lambaları |
-| ![Kaos: genel](docs/images/chaos-genel.jpg) | ![Kaos: kule](docs/images/chaos-kule.jpg) |
-| **Kaos (CHAOS INDUSTRIAL ARENA):** endüstriyel tesis, konteynerler, merkez platform | **Kaos:** keskin nişancı kulesi ve yük asansörü |
+| **Ana menü:** isim, karakter, açık odalar (arkada Şehir Arenası) | **Lobi:** oda kodu, takımlar, 8 mod, 11 harita, maç sonu sınırları, bot zorluğu |
+| ![Silah seçimi](docs/images/silah-secimi.jpg) | ![Mobil kontroller](docs/images/mobil-kontroller.jpg) |
+| **Silah seçimi:** dönen 3B önizleme, değerler, ana silah · tabanca · bomba | **Telefonda:** joystick, parmakla bakış, çizgi roman düğmeleri |
+
+### Harita görüntüleri
+
+| | |
+| :---: | :---: |
+| ![Şehir Arenası](docs/images/sehir-arenasi.jpg) | ![Havuz Partisi](docs/images/havuz-partisi.jpg) |
+| **Şehir Arenası:** evler, ara sokaklar, çatılar, tüneller | **Havuz Partisi:** havuz, kaydıraklar, çit labirenti |
+| ![Buz Arenası](docs/images/buz-arenasi.jpg) | ![Hurdalık](docs/images/hurdalik.jpg) |
+| **Buz Arenası:** kaygan buz, igluler, tüneller | **Hurdalık:** platformlar, köprüler, konteyner sahası |
+| ![Nişancı Düellosu](docs/images/nisanci-duellosu.jpg) | ![Sıfır Yerçekimi](docs/images/sifir-yercekimi-reaktor.jpg) |
+| **Nişancı Düellosu:** sadece AWP, uzun menzil | **Sıfır Yerçekimi:** düşük yerçekimli uzay istasyonu, reaktör odası |
+| ![Ofis](docs/images/ofis.jpg) | ![Dev Oda](docs/images/dev-oda.jpg) |
+| **Ofis:** ofis binası, otopark, beton bahçe | **Dev Oda:** minicik oyuncular dev bir çocuk odasında |
+| ![NEO-İST Fabrika](docs/images/neo-ist-fabrika-ici.jpg) | ![Okçular Vadisi](docs/images/okcular-vadisi.jpg) |
+| **NEO-İST Fabrika:** robot fabrikası ve neon şehir | **Okçular Vadisi:** sadece yay + bıçak, kuleler ve dere |
+| ![Kaos](docs/images/chaos-genel.jpg) |  |
+| **Kaos (CHAOS INDUSTRIAL ARENA):** toplanan eşyalar, patlayan variller |  |
 
 ## Öne çıkanlar
 
 - **Çizgi roman görünümü:** toon gölgelendirme, el çizimi konturlar, kâğıt dokusu, KAPOW! / BLAM! yazıları, mürekkep lekeleri.
-- **6 oyun modu:** Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı, Zombi.
+- **8 oyun modu:** Takım Savaşı, Bayrak Kap, Herkes Tek, Ölüm Yarışı, Silah Yarışı, Zombi, Turnuva (1v1 eleme), Saklambaç (eşyaya dönüşüp saklan).
+- **Mobil destek:** telefon ve tablette dokunmatik joystick, parmakla bakış ve çizgi roman tarzı düğmeler; menüler küçük ekrana göre yeniden dizilir.
+- **İki dil:** Türkçe ve İngilizce; ilk açılışta tarayıcı diline göre seçilir, Ayarlar'dan değiştirilir.
 - **Harita oylaması:** maç sonunda sıradaki harita için az önce oynanan harita ve moda uyan iki harita arasından oy verilir.
 - **En iyi öldürme tekrarı:** maç bitince maçın en gösterişli öldürmesi sinematik kamerayla, öldürme anında ağır çekimle yeniden oynatılır.
 - **11 harita:** şehirden uzay istasyonuna, havuz partisinden dev bir çocuk odasına, neon bir robot fabrikasına ve eşya toplanan endüstriyel Kaos arenasına.
 - **Kaos haritası (CHAOS INDUSTRIAL ARENA):** yerden silah, bomba, can, zırh, mermi ve güçlendirme (hız, enerji kalkanı, çift hasar, radar) toplanır; vurulunca zincirleme patlayan variller; rakibi kovalayıp ısıran **böcek**.
 - **NEO-İST Fabrika (bilim kurgu):** iki katlı neon mahalle; yürüyen bantlar, inen robot kollar, maçın son dakikasında uyanan dev mech, asansörler, kargo drone'ları, çatılar arası uçan arabalar, çatıya ışınlayan portallar, lazer kapılar, hacklenebilir taret ve hologram panolar, bombayla kırılan cam köprüler, can kutusu düşüren otomatlar ve ışıkları söndüren EMP. Maç ilerledikçe gece çöker; arada bir **üretim hatası alarmı** çalar ve fabrikadan herkese ateş eden robotlar çıkar (vurulunca mermi kutusu düşürürler).
-- **24 silah ve bomba:** tüfekler, pompalı, bazuka, AWP, alev silahı, dondurucu, tabancalar, bıçak, yay, mayın, molotof, flaş, sahte kopya, zıplayan bomba, böcek ve daha fazlası.
+- **26 silah ve bomba:** tüfekler, pompalı, lazer güdümlü bazuka, AWP, lazer tüfeği, alev silahı, dondurucu, tabancalar, bıçak, yay, mayın, molotof, flaş, mıknatıs, sahte kopya, zıplayan bomba, böcek ve daha fazlası.
 - **Kanca (F):** çatılara ve raflara fırlayıp tırman.
 - **Vuruş bölgeleri:** kafaya vuruş çok daha fazla, bacağa daha az hasar verir.
-- **Pratik botları:** sunucuda çalışır, yol bulur, ateş eder, bomba atar, zıplama pedi kullanır, Bayrak Kap'ta saldırır ve savunur.
+- **Pratik botları:** üç zorluk seviyesi (KOLAY / NORMAL / ZOR); sunucuda çalışır, yol bulur, ateş eder, bomba atar, zıplama pedi kullanır, Bayrak Kap'ta saldırır ve savunur.
 - **Sunucu doğrulamalı:** hasar, ölüm, skor ve atışlar sunucuda hesaplanır (gecikme telafisiyle).
 - **Oyuncular katı:** rakibin ya da arkadaşının içinden yürüyerek veya kancayla geçilemez; iç içe kalınca oyun seni nazikçe dışarı iter.
 
 ## Gereksinimler
 
 - Node.js 20 veya üstü (`node -v`)
-- Chrome / Edge / Opera
+- Bilgisayarda Chrome / Edge / Opera; telefonda Safari (iOS) ya da Chrome (Android)
 
 ## Hızlı başlangıç (PowerShell, proje klasöründe)
 
@@ -73,7 +82,7 @@ Ana menünün yanında **AÇIK ODALAR** listesi var: aktif odalar (mod, harita, 
 
 ### Tek başına pratik (botlarla)
 
-Lobide host olarak **+ BOT EKLE** düğmesine bas; her basışta az kalabalık takıma bir bot eklenir (en fazla 8 oyuncu). **− BOT ÇIKAR** ile çıkarırsın.
+Lobide host olarak **+ BOT EKLE** düğmesine bas; her basışta az kalabalık takıma bir bot eklenir (en fazla 8 oyuncu). **− BOT ÇIKAR** ile çıkarırsın. **ZORLUK** ile botların seviyesini seçersin: **KOLAY** (daha çok ıskalar, geç tepki verir, kafaya nadiren nişan alır), **NORMAL**, **ZOR** (isabetli, hızlı tepki, sık kafadan vuruş).
 Botlar sunucuda çalışır: haritada yol bulur (A\*), gördüğü rakibe ateş eder; Bayrak Kap modunda bir kısmı saldırır, bir kısmı üssü korur. Zombi modunda zombi botlar pençeleriyle insanları kovalar. Her bot rastgele silahlarla gelir, silahına göre mesafe ayarlar (pompalıyla yaklaşır, AWP ile uzak durur), arada bomba ya da sahte kopya atar, zıplama pediyle yukarı çıkıp çatıdan aşağı atlayabilir.
 
 Eski yöntem (ayrı süreçte basit test botları) hâlâ çalışır: `npm run bots -- ODAKODU 3`
@@ -124,7 +133,24 @@ Sen **http://localhost:3000**, arkadaşların **http://BILGISAYAR_IP:3000** adre
 | F1 / F2        | Baştan başlatma oylamasında EVET / HAYIR                                 |
 | Esc            | Menü (duraklat)                                                          |
 
-**Ayarlar:** fare hassasiyeti, görüş açısı (FOV), ses, silahın tutulduğu el (sağ / sol), grafik kalitesi (LOW / HIGH) ve oyuna tıklayınca otomatik tam ekran.
+**Ayarlar:** fare hassasiyeti, görüş açısı (FOV), ses, silahın tutulduğu el (sağ / sol), grafik kalitesi (LOW / HIGH), oyuna tıklayınca otomatik tam ekran ve dil (Türkçe / English).
+
+### Telefon ve tablet (dokunmatik)
+
+Dokunmatik ekranlı cihazda oyun kendiliğinden dokunmatik kontrollere geçer (bilgisayarda denemek için adrese `?touch=1`, kapatmak için `?touch=0` eklenir).
+
+| Kontrol | Eylem |
+| --- | --- |
+| Sol alttaki joystick | Hareket; sonuna kadar itince koşar |
+| Ekranın sağ yarısında parmak kaydırma | Bakış |
+| Kırmızı patlama düğmesi | Ateş (basılıyken parmağı kaydırınca bakış da döner) |
+| Hedef işareti | Nişan al (açık kalır, tekrar basınca kapanır) |
+| Yukarı / aşağı ok | Zıpla / eğil (eğilme açık kalır) |
+| Dönen ok · çift ok | Şarjör değiştir · son iki silah arasında geçiş |
+| Bomba · bıçak · kanca · el | Bomba · bıçak · kanca · **E** tuşu (takıma işaret; Saklambaç'ta eşya, Okçular Vadisi'nde ok değiştir) |
+| Sağ üstte kupa · iki çubuk | Skor tablosu · menü (duraklat) |
+
+En rahat oynanış yatay ekranda: telefon dik tutulunca **TELEFONU YAN ÇEVİR** uyarısı çıkar, **DİKEY DEVAM ET** ile dik de oynanabilir. Lobi, silah seçimi ve kontroller ekranları küçük ekrana göre yeniden dizilir, sığmayan kısım kaydırılır.
 
 ## Oyun modları
 
@@ -135,9 +161,11 @@ Sen **http://localhost:3000**, arkadaşların **http://BILGISAYAR_IP:3000** adre
 | **Herkes Tek** (FFA) | Takım yok, herkes herkese rakip; oyuncu puanı bitiş puanına ilk ulaşan kazanır. Her öldürmede **+25 can** (100'ü geçmez) ve öldürdüğün silaha **+1 şarjör**. Şarjör hiç tamamen bitmez. |
 | **Ölüm Yarışı** | Seçilen öldürme sayısına (varsayılan 30, 10–100 arası) ilk ulaşan takım kazanır. Sadece rakip öldürmek sayılır; takım arkadaşını öldürmek takımdan 1 öldürme düşer. |
 | **Silah Yarışı** | Takım yok. Herkes aynı silahla başlar; o silahla her öldürmede sıradaki silaha geçilir (12 seviye: INK-47 → STREAK-4 → BUZZ-5 → THUNDER → KA-CHUNK → BAZOOKA → AWP → DRAGON → SIXER → HAND CANNON → POPGUN → bıçak). Son seviyede bıçakla öldüren kazanır. Bıçakla vurulan **bir seviye geri düşer**. Silah seçimi yoktur, yedek mermi bitmez. Süre dolarsa en yüksek seviyedeki kazanır. |
+| **Turnuva** | Takım yok, 1v1 eleme (en az 2, en fazla 8 oyuncu; botlar da katılır). Oyuncular rastgele eşleşir; her düelloda **3 öldürmeye ilk ulaşan** ya da 2 dk sonunda önde olan (eşitlikte daha çok hasar veren) bir üst tura çıkar. Sırası gelmeyenler düelloyu izler; ekranda turnuva tablosu görünür. Finali kazanan **şampiyon** olur. |
+| **Saklambaç** | Kırmızı **SAKLANANLAR** eşyaya (varil, sandık, trafik konisi, saksı, çöp kutusu, lastik) dönüşür: silahı yoktur, kendini dışarıdan görür, **E** ile başka eşyaya geçer. Mavi **ARAYANLAR** ilk 30 sn kör ve hareketsizdir. Arayanın boşa giden her atışı ona 3 can kaybettirir (10 canın altına düşürmez). Vurulan saklanan arayan olarak doğar. Süre bittiğinde bir saklanan bile kaldıysa **SAKLANANLAR**, kalmadıysa **ARAYANLAR** kazanır; sadece süre seçilir. En az 2 oyuncu gerekir. |
 | **Zombi** | Herkes **insan** (kırmızı) başlar. Maç başladıktan 10 sn sonra her 4 oyuncudan biri (en az 1) **zombi** (mavi, yeşil tenli, kırmızı gözlü) olur. Zombilerin sadece pençesi (bıçak) var: 1,5 kat hasar, 250 can (ilk zombiler 400), %15 hızlı; 3 sn hasar almazsa can yeniler, silah toplayamaz. **Zombinin öldürdüğü insan zombi olur** (enfeksiyon başladıktan sonra nasıl ölürse ölsün zombi olarak doğar). Son insan herkese duyurulur. Süre bittiğinde bir insan bile hayattaysa **İNSANLAR**, insan kalmazsa **ZOMBİLER** kazanır. Skor çubuğu kalan insan ve zombi sayısını gösterir; puan sınırı yoktur, sadece süre seçilir. |
 
-Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **süreyi** (varsayılan 8 dk) seçer; hangisine önce ulaşılırsa maç biter (Silah Yarışı'nda puan sınırı yerine 12 seviye vardır).
+Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **süreyi** (varsayılan 8 dk) seçer; hangisine önce ulaşılırsa maç biter (Silah Yarışı'nda puan sınırı yerine 12 seviye vardır; Turnuva'da düello kuralları sabittir; Zombi ve Saklambaç'ta sadece süre seçilir).
 
 ## Haritalar
 
@@ -152,7 +180,7 @@ Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **sü
 | **OFİS** | Hepsi | Gerçek bir ofisten esinli: iki takımın açık ofis salonu (masa adaları, bölme panolar, tuğla duvar ve perdeli pencereler, arkada arşiv odası ve cam toplantı odalı asma kat). İki salonun arasındaki geçidin iki yanında cam duvarlı toplantı odaları. Salon kapıları uzun koridora açılır; karşıda tek kapılı ortak mutfak (tezgâh, langırt, masa tenisi, PS5 bağlı TV ve kanepeler). Mutfaktan gri tenteli verandaya ve binayı çevreleyen beton bahçeye çıkılır; koridor binadan dışarı uzayıp danışmalı geniş giriş holüne ulaşır (tek giriş kapısı, holde boydan boya turnike), kapının önünde, binanın doğusu boyunca tek sıra park edilmiş arabalar ve ağaç sırasıyla geniş beton otopark; dış yolların hepsi beton. Ofis duvarlarında kırılabilir cam pencereler (mermi ve patlamayla kırılır), mutfağın ucundaki dış merdivenle çıkılan klima üniteli çatı; maç ilerledikçe gece çöker, ara ara elektrik kesilir (lambalar ve monitörler söner, acil durum ışıkları yanar); koridorun kapalı ucunda kahve ve yiyecek otomatı |
 | **OKÇULAR VADİSİ** | Silah Yarışı hariç hepsi | **Sadece YAY + bıçak, bomba yok.** Sonbaharda ortaçağ vadisi: her takımın üssünde arkadan merdivenle çıkılan iki taş kule (tepedeki siper bel hizasında, 1 m: kuleden dibe yakın yerler de görünür), kuleler arasında mazgallı sur, çadırlı okçu kampı, nişan tahtaları; ortada tepecikler, yıkık kemer, ahşap gözcü iskelesi, devrik araba ve sonbahar ağaçları; vadiyi kesen sığ dere (içinde az az can kaybedilir) ve üç köprü |
 | **KAOS** (CHAOS INDUSTRIAL ARENA) | Hepsi | Terk edilmiş askeri endüstri tesisi, 6 bölge: **merkez arena** (nadir silahlı yükseltilmiş platform, zıplama pedleri), **konteyner deposu** (üst üste yığınlar, içinden geçilen konteyner), **araştırma laboratuvarı** (cam bölmeli bina), **keskin nişancı kulesi** (7 m, merdiven + yük asansörü), **kontrol merkezi** (radar), **yer altı tünelleri**. Haritada **toplanabilir eşyalar** ve **patlayıcı variller** var (aşağıda) |
-| **DEV ODA** | Sadece Herkes Tek ve Silah Yarışı | Minicik oyuncular dev bir çocuk odasında: masa, iki katlı kitaplık, altına saklanılan yatak ve kanepe, oyuncak kale, karton kutu kalesi, **hareket eden oyuncak tren**, trambolinler |
+| **DEV ODA** | Sadece takımsız modlar (Herkes Tek, Silah Yarışı, Turnuva) | Minicik oyuncular dev bir çocuk odasında: masa, iki katlı kitaplık, altına saklanılan yatak ve kanepe, oyuncak kale, karton kutu kalesi, **hareket eden oyuncak tren**, trambolinler |
 
 **Oyuncak tren:** dev masanın altındaki düz rayda iki durak arasında gidip gelir, uçlarda 5 sn bekler. Yan kapılardan vagona binilir; tren seni taşır. Ayakta pencereden görüp ateş edebilirsin (vurulabilirsin de), çömelince duvarın arkasında tamamen saklanırsın. Mayın ve sahte kopya trenin üstünde durmaz.
 
@@ -164,7 +192,7 @@ Lobide host maç sonu sınırını (puan / bayrak / öldürme sayısı) ve **sü
 - **Patlayıcı variller:** vurunca ya da patlamaya yakalanınca KABOOM gücünde patlar, yakındaki variller de zincirleme patlar; 25 sn sonra yeniden dolar.
 - **Böcek** (yeşil kabuklu, 5 noktada çıkar): alan **2 hak** kazanır. Atınca yere iner ve **sadece yerde yürüyerek** 28 m içindeki en yakın (görünen) rakibe koşar; değince saniyede ~1,4 kez **5–10 can** alır. **40 canı** vardır: rakipler vurarak (mermi, saçma, ok, bıçak, patlama) öldürebilir. 25 sn sonra kendiliğinden ölür; aynı anda en fazla 3 böceğin olur. Senin / takımının böceği yeşil, rakibinki kırmızı benekli mor görünür.
 
-Sadece AWP olan haritalarda ve Okçular Vadisi'nde maç başında silah seçme ekranı açılmaz. Takımlı bir moddayken Dev Oda seçilince mod kendiliğinden Herkes Tek olur.
+Sadece AWP olan haritalarda ve Okçular Vadisi'nde maç başında silah seçme ekranı açılmaz. Takımlı bir moddayken Dev Oda seçilince mod kendiliğinden Herkes Tek olur. Okçular Vadisi Silah Yarışı'nda oynanmaz.
 
 - **Zıplama pedleri / trambolinler** (yeşil oklu diskler): üstüne basınca seni çatılara, platformlara, rafa ya da yatağa fırlatır; pedden inişte düşme hasarı yok.
 - **Eğilerek geçilen yerler:** tır dorsesinin altı, çit kemerleri, kale duvarındaki gizli delik, boru rafı, havada duran konteyner, havalandırma deliği, yatak ve kanepe altı… Ayakta geçilmez, **Ctrl / C** ile çömelince geçilir.
@@ -185,9 +213,10 @@ Her oyuncu bir ana silah, bir tabanca ve bir bomba seçer (**B** tuşu ya da ma�
 | **BUZZ-5** | Hafif makineli | 15 / 42 / 11 | 30 + 120 | Çok hızlı ateş, hızlı koşu |
 | **THUNDER** | Ağır makineli | 23 / 60 / 16 | 100 + 200 | Uzun şarjör değiştirme, yavaş |
 | **KA-CHUNK** | Pompalı | 9 saçma × 16 (en fazla 144; 3 m içinde ×1,25) | 6 + 24 | 6 m içinde gövdeye tek atış; saçmalar kalın olduğu için yakında ıskalamak zor; 6 m'den sonra hasar düşer, 22 m'de %25 |
-| **BAZOOKA** | Roketatar | 130 patlama, 5 m alan | 1 + 3 | Roket ilk çarptığı yerde patlar; atana da zarar verir |
+| **BAZOOKA** | Roketatar | 130 patlama, 5 m alan | 1 + 3 | Lazer güdümlü: sağ tıkla hedefi işaretle, roket kırmızı noktaya gider; çarptığı yerde patlar, atana da zarar verir |
 | **AWP** | Keskin nişancı | 85 / 170 / 60 | 5 + 20 | Kafaya tek atış; 2 seviye dürbün; dürbünle dururken sapma yok |
 | **DRAGON** | Alev silahı | saniyede 60 (7 m) | 60 + 120 | Menzildeki herkesi yakar, duvar arkasını etkilemez |
+| **PHOTON** | Lazer tüfeği | 25–95 (doluluğa göre) / ×1,6 | 8 + 24 pil | Basılı tut, doldur (0,9 sn'de tam), bırak; ışın duvardan 1 kez seker ve sektikten sonra da vurur (%80 hasar) |
 | **BRRR-9** | Dondurucu | saniyede 30 (8 m) | 50 + 100 | 0,8 sn püskürtünce rakip 2,5 sn donar; çözülünce 1,5 sn bağışıklık |
 
 ### Tabanca ve bıçak
@@ -229,6 +258,7 @@ Basılı tut: ne kadar uzun tutarsan o kadar uzağa atılır; atış yolu ekrand
 | **MOLOTOF** | Çarptığı yerde 7 sn yanan 3,2 m'lik alev; içindekiler saniyede 15 can kaybeder (atan da yanar) |
 | **FLASH** | Flaş (2 adet): patlamayı gören herkes (atan dahil) 3,5 sn'ye kadar kör olur; arkası dönük olan çok daha az etkilenir |
 | **BUZ KÜPÜ** | Dondurma: 4,5 m alandaki herkes (takım arkadaşı ve atan dahil) 3 sn donar, hasar yok |
+| **MIKNATIS** | Yere oturunca 1,8 sn boyunca 8 m içindeki rakipleri merkezine çeker (duvar arkasındakileri değil), sonra 4,5 m alanda 75 hasarla patlar |
 | **SAHTE KOPYA** | (2 adet) Düştüğü yerde senin kopyan dikilir (ismin, karakterin, silahın). Rakipleri kandırır; 40 canı vardır, 20 sn durur, aynı anda en fazla 2 |
 | **BÖCEK** | Seçim listesinde yok, **sadece Kaos haritasında yerden toplanır (2 hak)**. Yerde koşup en yakın rakibi kovalar, ısırdıkça 5–10 can alır; 40 canı var, vurularak öldürülür |
 
@@ -252,6 +282,12 @@ Basılı tut: ne kadar uzun tutarsan o kadar uzağa atılır; atış yolu ekrand
 - **Görsel süslemeler:** duvarlarda çizgi roman afişleri; açık haritalarda renk geçişli gökyüzü ve temaya göre ufuk silüetleri.
 - **Sonradan katılanlar:** maç ortasında gelen oyuncu yerdeki mayınları, süren zehir bulutlarını ve alevleri de görür.
 
+## Dil desteği
+
+Oyun **Türkçe** ve **İngilizce** oynanır: Ayarlar → **DİL / LANGUAGE**. İlk açılışta tarayıcının diline göre seçilir (Türkçe tarayıcıda Türkçe, diğerlerinde İngilizce), seçim tarayıcıda saklanır. Menüler, lobi, HUD, bildirimler, silah açıklamaları, maç sonu ödülleri, sunucudan gelen mesajlar ve oyun içindeki çizgi roman yazıları (KAPOW!, işaretler, afişler) çevrilir.
+
+Nasıl çalışır: kodda yazılar tek dilde (çoğu Türkçe) yazılıdır. `client/src/i18n.js`, sayfaya giren her yazıyı yakalayıp sözlükten çevirir; canvas'a çizilen yazılar `t()` ile çevrilir. Sözlük `client/src/i18n_strings.js` içinde: tam eşleşmeler, sayı içeren kalıplar (`'# PUANDA BİTER'`) ve isim içeren kalıplar (regex). Yeni bir yazı eklersen İngilizcesini de bu sözlüğe ekle.
+
 ## Ayarlanabilir değerler
 
 Oyun dengesi `shared/constants.js` içinde: can, hız, stamina, silah hasarı ve kafa çarpanı, bacak hasarı, ateş hızı, sapma, şarjör, bombalar, mayın, havuz suyu hasarı, maç süresi ve sınırları, doğuş koruması.
@@ -266,8 +302,6 @@ Haritalar kutu listelerinden oluşur (doğuş noktaları, bayrak üsleri, zıpla
 - `shared/neoist.js`: NEO-İST Fabrika (düzenekleri `shared/gadgets.js`)
 - `shared/archery.js`: Okçular Vadisi
 - `shared/chaos.js`: Kaos (eşya değerleri `shared/pickups.js`, eşya sistemi `server/src/Pickups.js`, böcek `server/src/Bugs.js`)
-
-**Dil:** Ayarlar → DİL / LANGUAGE (Türkçe / English). İlk açılışta tarayıcı diline göre seçilir. Yazılar `client/src/i18n.js` ile ekrana girerken çevrilir; sözlük `client/src/i18n_strings.js`. Yeni bir yazı eklersen İngilizcesini de bu sözlüğe ekle.
 
 Sunucu ortam değişkenleri:
 
@@ -319,6 +353,8 @@ Ayrıntılar: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/PROTOCOL.md]
 - [x] Phase 17: Kaos haritası, toplanabilir eşyalar ve variller, böcek, güçlü pompalı, katı oyuncu gövdeleri, güvenlik sıkılaştırması
 - [x] Phase 18: Maç sonu en iyi öldürme tekrarı, zıplayan bomba (BOING)
 - [x] Phase 19: Zombi modu, maç sonu harita oylaması
+- [x] Phase 20: Turnuva ve Saklambaç modları, bot zorluk seviyeleri, PHOTON lazer tüfeği, MIKNATIS bombası
+- [x] Phase 21: Mobil destek (dokunmatik kontroller, küçük ekrana uyan menüler, yan çevir uyarısı)
 
 ## Bilinen sınırlamalar
 
