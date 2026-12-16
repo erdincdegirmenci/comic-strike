@@ -490,8 +490,16 @@ export class HUD {
       const wName = w ? names.get(w.id) ?? w.name : '';
       e.replaceChildren(
         el('h1', `end-title ${w ? 'ffa' : 'draw'}`, !w ? 'BERABERE!' : me ? 'KAZANDIN!' : `${wName} KAZANDI!`),
-        el('p', 'end-sub', !w ? 'Kimse öne geçemedi.' : me ? 'HERKESİ ALT ETTİN!' : 'Bir dahaki sefere...'),
+        el('p', 'end-sub', !w ? 'Kimse öne geçemedi.' : data.mode === 'tourney' ? (me ? 'TURNUVA ŞAMPİYONU SENSİN!' : 'TURNUVA ŞAMPİYONU!') : me ? 'HERKESİ ALT ETTİN!' : 'Bir dahaki sefere...'),
         el('p', 'end-score', w ? `${data.mode === 'gun' ? `seviye ${w.level + 1}` : `${w.score ?? 0} puan`} · ${w.kills} öldürme` : ''),
+      );
+    } else if (data.mode === 'hide') {
+      const props = data.winner === 'red';
+      const won = data.winner === myTeam;
+      e.replaceChildren(
+        el('h1', `end-title ${props ? 'red' : 'blue'}`, props ? 'SAKLANANLAR KAZANDI!' : 'ARAYANLAR KAZANDI!'),
+        el('p', 'end-sub', props ? (won ? 'KİMSE SENİ BULAMADI!' : 'BİRİ ÇOK İYİ SAKLANDI...') : won ? 'HEPSİNİ BULDUNUZ!' : 'HEPİNİZ BULUNDUNUZ...'),
+        el('p', 'end-score', `${data.scores.red} SAKLANAN — ${data.scores.blue} ARAYAN`),
       );
     } else if (data.mode === 'zombie') {
       // Zombi modu: kırmızı = insanlar, mavi = zombiler
@@ -570,6 +578,77 @@ export class HUD {
     });
     const title = v.done ? `SIRADAKİ HARİTA: ${MAPS[v.w]?.name ?? v.w}` : 'SIRADAKİ HARİTAYA OY VER';
     box.replaceChildren(el('p', 'vote-title', title), cards);
+  }
+
+  /** Turnuva skor çubuğu: düellocuların öldürme sayısı */
+  setTourneyScores(ka, kb, label) {
+    this.set('scores', `tourney|${ka}|${kb}|${label}`, () => {
+      $('score-red').textContent = ka;
+      $('score-blue').textContent = kb;
+      $('score-limit').textContent = label;
+    });
+  }
+
+  /** Saklambaç skor çubuğu: kalan saklanan / arayan sayısı */
+  setHideScores(props, hunters, leftSec) {
+    this.set('scores', `hide|${props}|${hunters}|${leftSec}`, () => {
+      $('score-red').textContent = props;
+      $('score-blue').textContent = hunters;
+      $('score-limit').textContent = leftSec > 0 ? `SAKLANMA: ${leftSec} SN` : 'SAKLANAN · BUL ONLARI · ARAYAN';
+    });
+  }
+
+  /** Saklambaç perdesi: 'hunter' (gözler kapalı, siyah) ya da 'prop' (saklan uyarısı); null: gizle */
+  setHideVeil(kind, sec, propName) {
+    this.set('hideveil', `${kind}|${sec}|${propName}`, () => {
+      const e = $('hide-veil');
+      e.classList.toggle('hidden', !kind);
+      if (!kind) return;
+      e.className = `hide-veil ${kind}`;
+      e.replaceChildren(
+        el('b', '', kind === 'hunter' ? 'GÖZLERİNİ KAPAT!' : 'SAKLAN!'),
+        el('span', '', `${sec}`),
+        el('small', '', kind === 'hunter' ? 'Saklananlar yer arıyor… Boşa giden her atış canından gider.' : `ŞU AN: ${propName ?? '?'} · E: başka eşyaya dönüş · Kıpırdama, belli olursun!`),
+      );
+    });
+  }
+
+  /** Turnuva tablosu (null: gizle). roundName(r): tur adı */
+  setBracket(t, myId, roundName) {
+    const key = t ? JSON.stringify([t.r, t.cur, t.ph]) : 'none';
+    this.set('bracket', key, () => {
+      const e = $('bracket');
+      e.classList.toggle('hidden', !t);
+      if (!t) return;
+      const cols = t.r.map((round, ri) => {
+        const col = el('div', 'br-round');
+        col.append(el('h4', '', roundName(ri)));
+        round.forEach((m, mi) => {
+          const box = el('div', 'br-match');
+          if (t.cur && t.cur[0] === ri && t.cur[1] === mi) box.classList.add('live');
+          for (const id of [m[0], m[1]]) {
+            const row = el('div', 'br-player', id ? (t.n[id] ?? '?') : ri === 0 ? 'BAY' : '…');
+            if (id && id === m[2]) row.classList.add('win');
+            if (id && m[2] && m[2] !== id) row.classList.add('lose');
+            if (id === myId) row.classList.add('me');
+            box.append(row);
+          }
+          col.append(box);
+        });
+        return col;
+      });
+      e.replaceChildren(el('h3', '', '🏆 TURNUVA'), el('div', 'br-cols'));
+      e.lastChild.append(...cols);
+    });
+  }
+
+  /** Turnuvada izlerken: kimi izlediğin */
+  setSpectate(text) {
+    this.set('spectate', text, () => {
+      const e = $('spectate-bar');
+      e.classList.toggle('hidden', !text);
+      if (text) e.replaceChildren(el('b', '', `👁 ${text}`), el('small', '', 'Tıkla: diğer oyuncuyu izle'));
+    });
   }
 
   /** Zombi modu: zombiysem ekran kenarı yeşil */

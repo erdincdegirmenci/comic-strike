@@ -309,17 +309,37 @@ WEAPONS.bouncer = {
   SPREAD_BASE: 0, SPREAD_MOVE: 0, SPREAD_RUN: 0, SPREAD_AIR: 0, RECOIL: 0,
 };
 
+// Lazer tüfeği: sol tık basılı tutunca CHARGE_TIME ms'de dolar, bırakınca ışın atar. Hasar dolma oranına göre
+// DAMAGE_MIN..DAMAGE (tam dolu). En az MIN_CHARGE dolmadan ateş etmez. Işın bir duvara çarparsa BOUNCES kez seker
+// (sekmeden sonra da vurabilir, hasarın BOUNCE_DMG kadarı). Mermi yerine pil: MAG_SIZE atış.
+WEAPONS.laser = {
+  id: 'laser', cat: 'primary', NAME: 'PHOTON', kind: 'gun', DESC: 'Lazer tüfeği: basılı tut, doldur, bırak; ışın duvardan seker',
+  CHARGE: true, CHARGE_TIME: 900, MIN_CHARGE: 0.2, DAMAGE: 95, DAMAGE_MIN: 25, BOUNCES: 1, BOUNCE_DMG: 0.8,
+  HEADSHOT_MULT: 1.6, FIRE_INTERVAL: 350, MAG_SIZE: 8, RESERVE: 24, RELOAD_TIME: 2400, RANGE: 120,
+  SPREAD_BASE: 0.001, SPREAD_MOVE: 0.004, SPREAD_RUN: 0.012, SPREAD_AIR: 0.03, RECOIL: 0.02,
+  AUTO: false, SPEED_MULT: 0.95, KICK: 1.2, COLOR: '#4cf2ff',
+};
+
+// Mıknatıs bombası: FUSE ms sonra yere oturur ve PULL_MS boyunca RADIUS metre içindeki rakipleri saniyede
+// PULL metre merkezine çeker (duvar arkasındakileri değil). Sonunda BLAST metrelik alanda DAMAGE hasarla patlar.
+WEAPONS.magnet = {
+  id: 'magnet', cat: 'grenade', NAME: 'MIKNATIS', kind: 'grenade', DESC: 'Mıknatıs bombası: rakipleri merkezine çeker, sonra patlar',
+  FUSE: 1300, PULL_MS: 1800, RADIUS: 8, PULL: 6.5, BLAST: 4.5, DAMAGE: 75,
+  FIRE_INTERVAL: 900, COUNT: 1, SPEED_MULT: 1, MAG_SIZE: 0,
+  SPREAD_BASE: 0, SPREAD_MOVE: 0, SPREAD_RUN: 0, SPREAD_AIR: 0, RECOIL: 0,
+};
+
 WEAPONS.awp.KICK = 1.6;
 WEAPONS.cannon.KICK = 1.8;
 
 // Snapshot'ta silah sırası (indeks). Yeni silahlar sona eklenir.
-export const WEAPON_ORDER = ['rifle', 'awp', 'knife', 'he', 'smoke', 'carbine', 'smg', 'lmg', 'popper', 'cannon', 'poison', 'mine', 'revolver', 'shotgun', 'bazooka', 'molotov', 'flamer', 'freezer', 'flash', 'frost', 'decoy', 'bow', 'bug', 'bouncer'];
+export const WEAPON_ORDER = ['rifle', 'awp', 'knife', 'he', 'smoke', 'carbine', 'smg', 'lmg', 'popper', 'cannon', 'poison', 'mine', 'revolver', 'shotgun', 'bazooka', 'molotov', 'flamer', 'freezer', 'flash', 'frost', 'decoy', 'bow', 'bug', 'bouncer', 'laser', 'magnet'];
 
 // Seçilebilir silahlar (yay burada YOK: sadece yay haritasında)
 export const LOADOUT_OPTIONS = {
-  primary: ['rifle', 'carbine', 'smg', 'lmg', 'shotgun', 'bazooka', 'awp', 'flamer', 'freezer'],
+  primary: ['rifle', 'carbine', 'smg', 'lmg', 'shotgun', 'laser', 'bazooka', 'awp', 'flamer', 'freezer'],
   pistol: ['cannon', 'popper', 'revolver'],
-  nade: ['he', 'bouncer', 'smoke', 'poison', 'mine', 'molotov', 'flash', 'frost', 'decoy'],
+  nade: ['he', 'bouncer', 'magnet', 'smoke', 'poison', 'mine', 'molotov', 'flash', 'frost', 'decoy'],
 };
 export const DEFAULT_LOADOUT = { primary: 'rifle', pistol: 'cannon', nade: 'he' };
 export const BUY_TIME = 10000; // doğduktan sonra ateş etmeden bu süre içinde silah değiştirilebilir
@@ -371,7 +391,36 @@ export const MODES = {
   kills: { id: 'kills', name: 'ÖLÜM YARIŞI', desc: 'Belirlenen öldürme sayısına ilk ulaşan takım kazanır' },
   gun: { id: 'gun', name: 'SİLAH YARIŞI', desc: 'Her öldürmede silahın değişir, son öldürme bıçakla' },
   zombie: { id: 'zombie', name: 'ZOMBİ', desc: 'Zombiler ısırdıkça çoğalır; son insan hayatta kalırsa insanlar kazanır' },
+  tourney: { id: 'tourney', name: 'TURNUVA', desc: '1v1 eleme: düelloyu kazanan bir üst tura çıkar' },
+  hide: { id: 'hide', name: 'SAKLAMBAÇ', desc: 'Saklananlar eşyaya dönüşür, arayanlar onları bulur' },
 };
+// Turnuva: odadaki oyuncular (botlar dahil, en fazla 8) rastgele eşleşir. Her düello 1v1: KILLS öldürmeye ilk
+// ulaşan ya da DUEL ms sonunda önde olan (eşitlikte daha çok hasar veren) kazanır. Diğerleri düelloyu izler.
+// Düellolar arasında BREAK ms ara verilir; finali kazanan turnuvanın şampiyonudur.
+export const TOURNEY = { KILLS: 3, DUEL: 120000, BREAK: 5000, MAX: 8 };
+// Saklambaç: kırmızı = SAKLANANLAR (eşyaya dönüşür, silahı yok, kendini dışarıdan görür, E ile eşya değiştirir),
+// mavi = ARAYANLAR. İlk HIDE_TIME ms arayanlar kör ve hareketsiz. Arayanın boşa giden (oyuncuya değmeyen)
+// her atışı ona MISS can kaybettirir (MIN_HP'nin altına düşürmez). Vurulup ölen saklanan arayan olarak doğar.
+// Süre bitince bir saklanan bile kaldıysa SAKLANANLAR, hiç kalmadıysa ARAYANLAR kazanır.
+export const HIDE = { HIDE_TIME: 30000, MISS: 3, MIN_HP: 10, PROP_HP: 100, BOT_SPOT: 9 };
+// Saklananların dönüşebileceği eşyalar: boyut [genişlik, yükseklik, derinlik] (isabet kutusu da bu)
+export const PROPS = {
+  barrel: { name: 'VARİL', size: [0.8, 1.1, 0.8], color: '#c4493d' },
+  crate: { name: 'SANDIK', size: [0.9, 0.9, 0.9], color: '#a0703c' },
+  cone: { name: 'TRAFİK KONİSİ', size: [0.55, 0.8, 0.55], color: '#f77f00' },
+  plant: { name: 'SAKSI', size: [0.6, 1.0, 0.6], color: '#4f772d' },
+  trash: { name: 'ÇÖP KUTUSU', size: [0.6, 0.95, 0.6], color: '#52796f' },
+  tires: { name: 'LASTİK', size: [0.85, 0.6, 0.85], color: '#2b2b2b' },
+};
+export const PROP_IDS = Object.keys(PROPS);
+// Bot zorluk seviyesi (lobide host seçer): nişan sapması, tepki süresi, hedef takip gecikmesi,
+// kafaya nişan olasılığı ve ateş aralığı çarpanları
+export const BOT_LEVELS = {
+  easy: { name: 'KOLAY', aim: 1.9, react: 1.7, track: 1.8, head: 0.3, rate: 1.4 },
+  normal: { name: 'NORMAL', aim: 1, react: 1, track: 1, head: 1, rate: 1 },
+  hard: { name: 'ZOR', aim: 0.5, react: 0.5, track: 0.45, head: 2.5, rate: 0.85 },
+};
+export const BOT_LEVEL_IDS = Object.keys(BOT_LEVELS);
 // Zombi modu: herkes İNSAN (kırmızı) başlar. Oyun başladıktan START ms sonra her RATIO oyuncudan biri
 // (en az 1) ZOMBİ (mavi) olur. İnsanı öldüren zombi onu zombiye çevirir (insan nasıl ölürse ölsün zombi olarak
 // doğar). Zombiler sadece pençe (bıçak) kullanır: CLAW_MULT kat hasar, HP can, SPEED kat hızlı; REGEN_DELAY ms
@@ -385,7 +434,7 @@ export const MAP_VOTE = { OPTIONS: 3 };
 // BUFFER: sunucunun tuttuğu kayıt süresi. PLAY: istemcide oynatma (ağır çekim dahil) yaklaşık süresi.
 export const REPLAY = { BEFORE: 3500, AFTER: 900, BUFFER: 5000, PLAY: 6500, SLOW: 0.35, SLOW_WINDOW: 450 };
 /** Takımsız modlar: herkes herkese rakip */
-export const isSolo = (mode) => mode === 'ffa' || mode === 'gun';
+export const isSolo = (mode) => mode === 'ffa' || mode === 'gun' || mode === 'tourney';
 // Silah Yarışı sırası. Son basamak bıçak; bıçaklanan (son basamağa kadar) bir seviye geri düşer.
 export const GUN_LADDER = ['rifle', 'carbine', 'smg', 'lmg', 'shotgun', 'bazooka', 'awp', 'flamer', 'revolver', 'cannon', 'popper', 'knife'];
 // Herkes Tek (FFA): öldürme ödülü ve kazanma şartı

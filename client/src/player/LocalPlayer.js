@@ -54,6 +54,8 @@ export class LocalPlayer {
     this.onHookEnd = null;
     // Başka bir oyuncunun gövdesiyle iç içe kalınca Game.updateBodies doldurur: {x, z} dışarı yönü, depth ne kadar iç içe
     this.sep = { x: 0, z: 0, depth: 0 };
+    // Mıknatıs bombasının çekişi (Game her kare ayarlar): saniyede metre, yatay
+    this.pull = { x: 0, z: 0 };
   }
 
   /**
@@ -328,6 +330,8 @@ export class LocalPlayer {
       z: this.velocity.z * dt,
     };
     this.applySeparation(desired, dt);
+    desired.x += this.pull.x * dt;
+    desired.z += this.pull.z * dt;
     this.kcc.computeColliderMovement(this.collider, desired);
     const mv = this.kcc.computedMovement();
     const t = this.collider.translation();

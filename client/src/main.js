@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { MAPS, DEFAULT_MAP } from '@comic-strike/shared/maps.js';
 import { Renderer } from './core/Renderer.js';
 import { Input } from './core/Input.js';
+import { TouchControls } from './ui/Touch.js';
 import { Sfx } from './core/Audio.js';
 import { Physics } from './world/Physics.js';
 import { buildMap, disposeMap } from './world/MapBuilder.js';
@@ -60,6 +61,8 @@ async function boot() {
   }
 
   const input = new Input(canvas);
+  const touch = new TouchControls(input); // telefon / tablet: ekran düğmeleri
+  document.body.classList.toggle('touch', input.touch);
   const sfx = new Sfx();
   sfx.setVolume(settings.volume);
   const hud = new HUD();
@@ -95,6 +98,7 @@ async function boot() {
       view.camera.lookAt(0, 2, 0);
     }
     view.render(game.active ? game.weapon : null);
+    touch.update(game.active && input.locked && game.state !== 'ended');
     input.endFrame();
     requestAnimationFrame(frame);
   };
