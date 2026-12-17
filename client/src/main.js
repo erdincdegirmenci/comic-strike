@@ -78,7 +78,8 @@ async function boot() {
     console.warn('Silah ikonları oluşturulamadı', err);
   }
   menu.show('main');
-  window.__comic = { game, menu, view }; // tarayıcı konsolundan hata ayıklamak için
+  menu.touch = touch; // duraklatma menüsündeki HUD'U DÜZENLE için
+  window.__comic = { game, menu, view, touch }; // tarayıcı konsolundan hata ayıklamak için
 
   // Ana döngü
   let last = performance.now();
@@ -98,7 +99,7 @@ async function boot() {
       view.camera.lookAt(0, 2, 0);
     }
     view.render(game.active ? game.weapon : null);
-    touch.update(game.active && input.locked && game.state !== 'ended');
+    touch.update(game.active && input.locked && game.state !== 'ended', game);
     input.endFrame();
     requestAnimationFrame(frame);
   };

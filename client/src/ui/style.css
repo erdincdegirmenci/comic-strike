@@ -428,58 +428,196 @@ body.am-prop #weapons, body.am-prop #ammo, body.am-prop #crosshair { display: no
 #spectate-bar.hidden { display: none; }
 #spectate-bar b { font-size: 22px; }
 #spectate-bar small { font-size: 12px; }
-/* ---------------- Dokunmatik kontroller (telefon / tablet) ---------------- */
-#touch-ui { position: fixed; inset: 0; z-index: 7; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* ---------------- Dokunmatik HUD (telefon / tablet) ----------------
+   Mobil FPS yerleşimi, çizgi roman görünümü. Ölçüler --u ile ekran yüksekliğine göre büyür/küçülür
+   (400 px yükseklik = 1), çentikli ekranlarda kenar boşluğu safe-area'dan gelir. Her parça HUD
+   düzenleyicisinden --dx/--dy (kaydırma) ve --s (boyut) alır. */
+#touch-ui {
+  position: fixed; inset: 0; z-index: 7; touch-action: none; user-select: none; -webkit-user-select: none;
+  --u: clamp(0.8px, calc(100vh / 400), 1.35px);
+  --sl: max(10px, env(safe-area-inset-left)); --sr: max(10px, env(safe-area-inset-right));
+  --sb: max(8px, env(safe-area-inset-bottom)); --st: max(8px, env(safe-area-inset-top));
+  --glass: rgba(246, 239, 221, 0.86); --dots: radial-gradient(rgba(47, 39, 33, 0.14) 1px, transparent 1.3px) 0 0 / 5px 5px;
+}
 #touch-ui.hidden { display: none; }
-.t-look { position: absolute; top: 0; right: 0; bottom: 0; width: 55%; }
-.t-stick { position: absolute; left: 0; bottom: 0; width: 45%; height: 70%; }
-/* Joystick: kesik mürekkep halkası + noktalı kâğıt düğme */
-.t-base { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; left: 110px; top: 70%;
-  border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%; border: 3px dashed rgba(47, 39, 33, 0.75);
-  background: radial-gradient(rgba(47, 39, 33, 0.18) 1.2px, transparent 1.5px) 0 0 / 7px 7px, rgba(246, 239, 221, 0.28);
-  opacity: 0.6; }
-.t-base.active { opacity: 1; border-style: solid; }
-.t-knob { position: absolute; left: 31px; top: 31px; width: 56px; height: 56px; border-radius: 48% 52% 46% 54% / 54% 46% 52% 48%;
-  border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
-  background: radial-gradient(circle at 35% 30%, #fff 0 18%, transparent 19%), radial-gradient(rgba(47, 39, 33, 0.22) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--yellow); }
+#touch-ui [data-edit] { translate: var(--dx, 0) var(--dy, 0); scale: var(--s, 1); }
+.t-look { position: absolute; top: 0; right: 0; bottom: 0; width: 60%; }
+.t-stick { position: absolute; left: 0; bottom: 0; width: 40%; height: 62%; }
+#touch-ui.dead .t-weapons, #touch-ui.dead .eq, #touch-ui.dead .aim, #touch-ui.dead .jump, #touch-ui.dead .crouch, #touch-ui.dead .fire2, #touch-ui.dead .eye { opacity: 0.25; pointer-events: none; }
 
-/* Düğmeler: el çizimi kâğıt rozet, sert mürekkep gölgesi, içinde mürekkep ikon + Bangers etiket */
-.t-buttons { position: absolute; right: 14px; bottom: 14px; width: 270px; height: 250px; pointer-events: none; }
-.t-btn { position: absolute; pointer-events: auto; width: 56px; height: 56px; padding: 0; touch-action: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
-  font-family: var(--font); color: var(--ink); letter-spacing: 0.5px;
-  background: radial-gradient(rgba(47, 39, 33, 0.14) 1px, transparent 1.3px) 0 0 / 5px 5px, rgba(246, 239, 221, 0.92);
-  border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
-  border-radius: 50% 46% 52% 48% / 46% 52% 48% 54%; transition: transform 0.05s, box-shadow 0.05s; }
+/* Joystick (sol alt): yarı saydam kesik mürekkep halkası + noktalı sarı tutamak; parmak değince oraya gelir */
+.t-base {
+  position: absolute; width: calc(128 * var(--u)); height: calc(128 * var(--u));
+  left: calc(var(--sl) + 34 * var(--u)); bottom: calc(var(--sb) + 30 * var(--u)); margin: 0;
+  border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%; border: 3px dashed rgba(47, 39, 33, 0.7);
+  background: radial-gradient(rgba(47, 39, 33, 0.16) 1.2px, transparent 1.5px) 0 0 / 7px 7px, rgba(246, 239, 221, 0.22);
+  opacity: 0.55; transition: opacity 0.15s;
+}
+.t-base::before, .t-base::after { content: ''; position: absolute; left: 50%; top: 6%; width: 0; height: 0; margin-left: -6px;
+  border: 6px solid transparent; border-bottom: 8px solid rgba(47, 39, 33, 0.55); border-top: 0; }
+.t-base::after { top: auto; bottom: 6%; transform: rotate(180deg); }
+.t-base.active { opacity: 1; border-style: solid; }
+.t-base.run { border-color: var(--red); box-shadow: 0 0 0 4px rgba(184, 71, 59, 0.35); }
+.t-knob {
+  position: absolute; left: 50%; top: 50%; width: calc(58 * var(--u)); height: calc(58 * var(--u));
+  margin: calc(-29 * var(--u)) 0 0 calc(-29 * var(--u));
+  border-radius: 48% 52% 46% 54% / 54% 46% 52% 48%; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, transparent 19%), radial-gradient(rgba(47, 39, 33, 0.22) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--yellow);
+}
+
+/* Düğmeler: el çizimi kâğıt rozet, sert mürekkep gölgesi, içinde mürekkep ikon */
+.t-buttons { position: absolute; inset: 0; pointer-events: none; }
+.t-btn {
+  position: absolute; pointer-events: auto; width: calc(54 * var(--u)); height: calc(54 * var(--u)); padding: 0; touch-action: none;
+  display: flex; align-items: center; justify-content: center; font-family: var(--font); color: var(--ink);
+  background: var(--dots), var(--glass); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  border-radius: 50% 46% 52% 48% / 46% 52% 48% 54%; transition: transform 0.05s, box-shadow 0.05s, opacity 0.15s;
+}
 .t-btn:nth-child(odd) { border-radius: 46% 54% 48% 52% / 52% 46% 54% 48%; }
-.t-btn svg { width: 32px; height: 32px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.t-btn svg .fill-k { fill: var(--ink); }
-.t-btn svg .fill-w { fill: #fff; }
-.t-btn svg .fill-y { fill: var(--yellow); }
-.t-btn svg .fill-r { fill: var(--red); }
-.t-btn svg .fill-g { fill: var(--green); }
-.t-btn.on, .t-btn.latched { background: radial-gradient(rgba(47, 39, 33, 0.18) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--yellow); }
+#touch-ui svg { overflow: visible; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.t-btn svg { width: 56%; height: 56%; }
+#touch-ui svg .fill-k { fill: var(--ink); }
+#touch-ui svg .fill-w { fill: #fff; }
+#touch-ui svg .fill-y { fill: var(--yellow); }
+#touch-ui svg .fill-r { fill: var(--red); }
+#touch-ui svg .fill-g { fill: var(--green); }
+#touch-ui svg .fill-b { fill: #8ecae6; }
+.t-btn.on, .t-btn.latched, .t-btn.active { background: var(--dots), var(--yellow); }
 .t-btn.on { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .t-btn.latched { transform: rotate(-6deg); }
-/* Ateş: büyük kırmızı rozet, içinde patlama yıldızı */
-.t-btn.fire { width: 94px; height: 94px; right: 0; bottom: 40px; border-width: 4px; box-shadow: 4px 4px 0 var(--ink);
-  background: radial-gradient(rgba(47, 39, 33, 0.2) 1.3px, transparent 1.6px) 0 0 / 6px 6px, var(--red); }
-.t-btn.fire svg { width: 66px; height: 66px; stroke-width: 1.6; }
+.t-btn.hidden { display: none; }
+.t-btn.empty { opacity: 0.45; }
+
+/* Sağ orta: ateş (büyük kırmızı rozet), çevresinde nişan / zıpla / eğil */
+.t-btn.fire { width: calc(96 * var(--u)); height: calc(96 * var(--u)); right: calc(var(--sr) + 22 * var(--u)); bottom: calc(var(--sb) + 136 * var(--u));
+  border-width: 4px; box-shadow: 4px 4px 0 var(--ink); background: radial-gradient(rgba(47, 39, 33, 0.2) 1.3px, transparent 1.6px) 0 0 / 6px 6px, rgba(184, 71, 59, 0.92); }
+.t-btn.fire svg { width: 72%; height: 72%; stroke-width: 1.6; }
 .t-btn.fire.on { background: radial-gradient(rgba(47, 39, 33, 0.2) 1.3px, transparent 1.6px) 0 0 / 6px 6px, #d65a4b; transform: translate(3px, 3px) scale(0.96); box-shadow: 1px 1px 0 var(--ink); }
 .t-btn.fire.on svg { transform: rotate(14deg) scale(1.08); }
-.t-btn.aim { right: 100px; bottom: 10px; }
-.t-btn.aim.latched { background: radial-gradient(rgba(47, 39, 33, 0.18) 1px, transparent 1.3px) 0 0 / 5px 5px, #8fb8de; }
-.t-btn.jump { right: 12px; bottom: 148px; }
-.t-btn.crouch { right: 100px; bottom: 76px; }
-.t-btn.reload { right: 74px; bottom: 140px; }
-.t-btn.swap { right: 162px; bottom: 30px; }
-.t-btn.nade { right: 162px; bottom: 96px; }
-.t-btn.knife { right: 136px; bottom: 160px; }
-.t-btn.hook { right: 214px; bottom: 140px; }
-.t-btn.use { right: 214px; bottom: 74px; }
-.t-btn.score { position: fixed; top: 10px; right: 62px; width: 44px; height: 44px; }
-.t-btn.pause { position: fixed; top: 10px; right: 12px; width: 44px; height: 44px; }
-.t-btn.score svg, .t-btn.pause svg { width: 24px; height: 24px; }
+/* Sol ateş: joystick'in üstünde, iki başparmakla oynayanlar için */
+.t-btn.fire2 { width: calc(64 * var(--u)); height: calc(64 * var(--u)); left: calc(var(--sl) + 18 * var(--u)); bottom: calc(var(--sb) + 196 * var(--u)); right: auto; border-width: 3px; opacity: 0.9; }
+.t-btn.aim { width: calc(60 * var(--u)); height: calc(60 * var(--u)); right: calc(var(--sr) + 134 * var(--u)); bottom: calc(var(--sb) + 164 * var(--u)); }
+.t-btn.aim.latched { background: var(--dots), #8ecae6; }
+.t-btn.jump { right: calc(var(--sr) + 122 * var(--u)); bottom: calc(var(--sb) + 232 * var(--u)); }
+.t-btn.crouch { right: calc(var(--sr) + 142 * var(--u)); bottom: calc(var(--sb) + 96 * var(--u)); }
+
+/* Sağ alt: ekipman (bomba adetli, bıçak, kanca bekleme süreli, E) */
+.t-btn.eq { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
+.t-btn.nade { width: calc(60 * var(--u)); height: calc(60 * var(--u)); right: calc(var(--sr) + 70 * var(--u)); bottom: calc(var(--sb) + 66 * var(--u)); }
+.t-btn.knife { right: calc(var(--sr) + 10 * var(--u)); bottom: calc(var(--sb) + 72 * var(--u)); }
+.t-btn.hook { right: calc(var(--sr) + 74 * var(--u)); bottom: calc(var(--sb) + 6 * var(--u)); }
+.t-btn.use { right: calc(var(--sr) + 14 * var(--u)); bottom: calc(var(--sb) + 10 * var(--u)); }
+.t-count { position: absolute; right: -6px; bottom: -6px; min-width: calc(22 * var(--u)); height: calc(22 * var(--u)); padding: 0 4px;
+  font-style: normal; font-size: calc(15 * var(--u)); line-height: calc(19 * var(--u)); text-align: center;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 40% 60% 45% 55%; box-shadow: 2px 2px 0 var(--ink); }
+.t-count:empty { display: none; }
+.t-btn.nade .t-count { background: var(--green); color: var(--paper); -webkit-text-stroke: 0.6px var(--ink); }
+.t-btn.nade.active { box-shadow: 0 0 0 4px var(--paper), 4px 4px 0 4px var(--ink); }
+.t-btn.hook.cool svg { opacity: 0.35; }
+.t-btn.hook.cool .t-count { right: 50%; bottom: 50%; transform: translate(50%, 50%); background: var(--ink); color: var(--paper); }
+.t-btn.knife.active { box-shadow: 0 0 0 4px var(--paper), 4px 4px 0 4px var(--ink); }
+
+/* Sağ üst: skor, menü ve serbest bakış (mini harita HUD'dan buraya taşınır) */
+.t-btn.top { width: calc(40 * var(--u)); height: calc(40 * var(--u)); top: var(--st); border-width: 2.5px; box-shadow: 2px 2px 0 var(--ink); }
+.t-btn.pause { right: calc(var(--sr) + 116 * var(--u)); }
+.t-btn.score { right: calc(var(--sr) + 162 * var(--u)); }
+.t-btn.eye { width: calc(48 * var(--u)); height: calc(48 * var(--u)); right: calc(var(--sr) + 120 * var(--u)); top: calc(var(--st) + 50 * var(--u)); }
+.t-btn.eye.latched { background: var(--dots), #8ecae6; transform: none; }
+body.free-look #crosshair { opacity: 0.25; }
+
+/* Sol üst: hayatta / leş sayaçları + takım listesi (küçük, yarı saydam) */
+.t-info { position: absolute; left: var(--sl); top: var(--st); width: calc(168 * var(--u)); pointer-events: none; transform-origin: top left; }
+.t-chips { display: flex; gap: calc(6 * var(--u)); }
+.t-chip { display: flex; align-items: center; gap: calc(4 * var(--u)); padding: calc(2 * var(--u)) calc(8 * var(--u)) calc(2 * var(--u)) calc(4 * var(--u));
+  background: var(--dots), var(--glass); border: 2.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: rotate(-1.5deg); }
+.t-chip.kills { transform: rotate(1.5deg); background: var(--dots), rgba(226, 182, 90, 0.92); }
+.t-chip svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); stroke-width: 2.2; }
+.t-chip small { font-size: calc(11 * var(--u)); }
+.t-chip b { font-size: calc(19 * var(--u)); line-height: 1; }
+.t-team { list-style: none; margin-top: calc(6 * var(--u)); display: flex; flex-direction: column; gap: calc(3 * var(--u)); }
+.t-team li { display: flex; align-items: center; gap: calc(5 * var(--u)); height: calc(20 * var(--u)); padding: 0 calc(6 * var(--u)) 0 calc(3 * var(--u));
+  background: rgba(47, 39, 33, 0.55); border-left: calc(5 * var(--u)) solid var(--c); color: var(--paper); font-size: calc(13 * var(--u)); }
+.t-team li.me { background: rgba(47, 39, 33, 0.72); }
+.t-team li.down { opacity: 0.6; }
+.t-team li.down .t-name { text-decoration: line-through; text-decoration-thickness: 2px; }
+.t-dot { flex: none; width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 50%; background: #7bd66f; border: 1.5px solid var(--ink); }
+.t-team li.down .t-dot { background: none; border: 0; width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+.t-team li.down .t-dot svg { width: 100%; height: 100%; stroke: var(--paper); }
+.t-team li.down .t-dot svg .fill-w { fill: rgba(246, 239, 221, 0.25); }
+.t-team li.down .t-dot svg .fill-k { fill: var(--paper); }
+.t-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.t-mini-hp { flex: none; width: calc(34 * var(--u)); height: calc(6 * var(--u)); border: 1.5px solid var(--paper); background: rgba(0, 0, 0, 0.35); }
+.t-mini-hp i { display: block; height: 100%; background: #7bd66f; }
+.t-k { flex: none; min-width: calc(16 * var(--u)); text-align: right; color: var(--yellow); }
+
+/* Alt orta: can çubuğu + silah kartları + değiştir / doldur / OTO-TEK */
+.t-weapons { position: absolute; left: 50%; bottom: var(--sb); margin-left: calc(-158 * var(--u)); width: calc(316 * var(--u));
+  display: flex; flex-direction: column; align-items: center; gap: calc(5 * var(--u)); transform-origin: bottom center; }
+.t-hp { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; align-items: center; column-gap: calc(5 * var(--u));
+  width: calc(236 * var(--u)); pointer-events: none; }
+.t-hp-label { font-size: calc(14 * var(--u)); color: var(--red); -webkit-text-stroke: 0.6px var(--ink); grid-row: 1 / 3; }
+.t-hp b { font-size: calc(22 * var(--u)); line-height: 1; color: var(--paper); -webkit-text-stroke: 1px var(--ink); text-shadow: 2px 2px 0 var(--ink); grid-row: 1 / 3; min-width: calc(34 * var(--u)); }
+.t-hp-bar { height: calc(11 * var(--u)); border: 2.5px solid var(--ink); background: rgba(246, 239, 221, 0.6); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-12deg); }
+.t-hp-bar i { display: block; height: 100%; background: var(--green); transition: width 0.15s; }
+.t-hp-bar.low i { background: var(--red); }
+.t-stam { grid-column: 3; height: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); border: 1.5px solid var(--ink); background: rgba(246, 239, 221, 0.45); transform: skewX(-12deg); }
+.t-stam i { display: block; height: 100%; background: var(--yellow); }
+.t-stam.tired i { background: var(--red); }
+.t-wrow { display: flex; align-items: center; gap: calc(6 * var(--u)); }
+.t-card {
+  position: relative; width: calc(110 * var(--u)); height: calc(54 * var(--u)); padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u)) calc(6 * var(--u));
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; align-items: center; text-align: left; font-family: var(--font); color: var(--ink);
+  background: var(--dots), rgba(246, 239, 221, 0.72); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); opacity: 0.78;
+  transform: rotate(-1deg); transition: transform 0.08s, opacity 0.1s; touch-action: none;
+}
+.t-card + .t-mini + .t-card { transform: rotate(1deg); }
+.t-wrow .t-card.active { opacity: 1; background: var(--dots), var(--yellow); border-width: 3.5px; transform: translateY(calc(-4 * var(--u))) rotate(-1deg) scale(1.06); box-shadow: 4px 4px 0 var(--ink); z-index: 1; }
+.t-card.hidden { display: none; }
+.t-wrow .t-card.on { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.t-card.empty .t-ammo { color: var(--red); }
+.t-card.low.active .t-ammo { color: var(--red); }
+.t-card img { grid-column: 1 / 3; grid-row: 1; width: 100%; height: calc(26 * var(--u)); object-fit: contain; filter: drop-shadow(1px 1px 0 rgba(47, 39, 33, 0.5)); }
+.t-card img.hidden { visibility: hidden; }
+.t-slot { position: absolute; left: calc(-6 * var(--u)); top: calc(-8 * var(--u)); width: calc(18 * var(--u)); height: calc(18 * var(--u)); font-style: normal;
+  font-size: calc(12 * var(--u)); line-height: calc(15 * var(--u)); text-align: center; background: var(--ink); color: var(--paper); border-radius: 50%; }
+.t-wname { grid-column: 1; grid-row: 2; font-size: calc(12 * var(--u)); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.t-ammo { grid-column: 2; grid-row: 2; font-size: calc(17 * var(--u)); line-height: 1; white-space: nowrap; }
+.t-ammo small { font-size: calc(11 * var(--u)); opacity: 0.8; }
+.t-mini { position: relative; width: calc(38 * var(--u)); height: calc(38 * var(--u)); padding: 0; display: flex; align-items: center; justify-content: center;
+  background: var(--dots), var(--glass); border: 2.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); border-radius: 50% 46% 52% 48% / 46% 52% 48% 54%; touch-action: none; }
+.t-mini svg { width: 60%; height: 60%; }
+.t-mini.on { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); background: var(--dots), var(--yellow); }
+.t-mini.off { opacity: 0.4; }
+.t-mini.reload.spin svg { animation: tspin 0.8s linear infinite; }
+@keyframes tspin { to { transform: rotate(360deg); } }
+.t-wside { display: flex; flex-direction: column; gap: calc(4 * var(--u)); align-items: center; }
+.t-wside .t-mini { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+.t-mode { min-width: calc(34 * var(--u)); height: calc(18 * var(--u)); padding: 0 calc(4 * var(--u)); font-family: var(--font); font-size: calc(12 * var(--u)); line-height: 1;
+  color: var(--paper); background: var(--green); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: rotate(-3deg); touch-action: none; }
+.t-mode.semi { background: var(--blue); }
+.t-mode.off { background: #8a8072; opacity: 0.7; }
+
+/* HUD düzenleyici: koyulaştırılmış sahne, seçili parça kesik çerçeveli, üstte araç çubuğu */
+#touch-ui.editing { background: rgba(20, 20, 20, 0.35); }
+#touch-ui.editing [data-edit] { outline: 2px dashed rgba(246, 239, 221, 0.8); outline-offset: 3px; pointer-events: auto; cursor: grab; }
+#touch-ui.editing [data-edit].sel { outline: 3px solid var(--yellow); outline-offset: 4px; }
+#touch-ui.editing .t-btn.hidden, #touch-ui.editing .t-card.hidden { display: flex; opacity: 0.5; }
+.t-editbar { display: none; }
+#touch-ui.editing .t-editbar {
+  display: flex; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-1deg); z-index: 3; flex-wrap: wrap; justify-content: center;
+  align-items: center; gap: 6px 10px; max-width: min(560px, 70vw); padding: 10px 14px; background: var(--paper); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink);
+}
+.t-editbar > b { font-size: 24px; color: var(--blue); -webkit-text-stroke: 1px var(--ink); flex-basis: 100%; text-align: center; line-height: 1; }
+.t-edit-hint { flex-basis: 100%; text-align: center; font: 600 12px system-ui, sans-serif; color: #5a5048; }
+.t-edit-sel { font-size: 18px; color: var(--red); min-width: 110px; text-align: center; }
+.t-edit-size { display: flex; align-items: center; gap: 6px; }
+.t-edit-pct { font-style: normal; font-size: 18px; min-width: 48px; text-align: center; }
+.t-editbar .btn.small { font-size: 16px; padding: 3px 10px; }
+.t-editbar [data-e="minus"], .t-editbar [data-e="plus"] { font-family: system-ui, sans-serif; font-weight: 900; font-size: 20px; min-width: 38px; }
+body.hud-editing #hud { filter: saturate(0.6); }
+.touch-only { display: none; }
+body.touch .touch-only { display: block; }
+
 /* Telefon dik tutulunca: yan çevir uyarısı (yazılı panel, dönen telefon çizimi) */
 .t-rotate { display: none; position: fixed; inset: 0; z-index: 9; align-items: center; justify-content: center; padding: 16px;
   background: radial-gradient(rgba(20, 20, 20, 0.35) 1.2px, transparent 1.5px) 0 0 / 6px 6px, rgba(20, 20, 20, 0.82); }
@@ -497,14 +635,20 @@ body.rotate-ok #touch-ui .t-rotate { display: none; }
 .t-rotate-phone .phone circle { fill: var(--ink); stroke: none; }
 .t-rotate-phone .tip { fill: var(--yellow); }
 @keyframes phoneTurn { 0%, 20% { transform: rotate(0); } 55%, 80% { transform: rotate(90deg); } 100% { transform: rotate(0); } }
-/* Dokunmatikte klavye ipuçları ve sağ üstteki pencere düğmesi gizlenir, HUD biraz küçülür */
+
+/* Dokunmatik oyunda masaüstü HUD parçaları: yerini yeni panele bırakır ya da küçülüp kenara geçer */
 body.touch .fs-btn, body.touch-play #chat-hint, body.touch-play .hint-keys { display: none; }
-body.touch-play #weapons { display: none; }
-body.touch-play #minimap { transform: scale(0.6); transform-origin: top left; }
-body.touch-play #health { top: 128px; bottom: auto; left: 8px; transform: scale(0.55); transform-origin: top left; }
-body.touch-play #ammo { top: 60px; bottom: auto; right: 8px; transform: scale(0.55); transform-origin: top right; }
-body.touch-play #killfeed { top: 150px; transform: scale(0.7); transform-origin: top right; }
-body.touch-play #topbar { transform: translateX(-50%) scale(0.75); transform-origin: top center; }
+body.touch-play #weapons, body.touch-play #health, body.touch-play #ammo, body.touch-play #ping, body.touch-play #hook { display: none; }
+body.touch-play #minimap { left: auto; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+  width: clamp(84px, 26vh, 120px); height: clamp(84px, 26vh, 120px); border-width: 2.5px; opacity: 0.92; }
+body.touch-play #killfeed { top: clamp(40px, 13vh, 60px); right: auto; left: 50%; transform: translateX(-50%) scale(0.42); transform-origin: top center; align-items: center; }
+body.touch-play #killfeed .kf-row:nth-child(n + 3) { display: none; }
+body.touch-play #topbar { top: 4px; transform: translateX(-50%) scale(0.6); transform-origin: top center; }
+body.touch-play #buffs { left: 50%; bottom: calc(max(8px, env(safe-area-inset-bottom)) + clamp(80px, 23vh, 112px)); transform: translateX(-50%) scale(0.7); transform-origin: bottom center; flex-direction: row; }
+body.touch-play #arrows { left: auto; right: 50%; bottom: calc(max(8px, env(safe-area-inset-bottom)) + clamp(96px, 27vh, 132px)); transform: translateX(50%) scale(0.7); transform-origin: bottom center; }
+body.touch-play #arrows .hint { display: none; }
+body.touch-play #chat { left: max(10px, env(safe-area-inset-left)); bottom: auto; top: clamp(130px, 40vh, 190px); width: min(300px, 34vw); transform: scale(0.8); transform-origin: top left; }
+body.touch-play #spectate-bar { bottom: clamp(96px, 28vh, 140px); }
 canvas#game { touch-action: none; }
 /* Maç sonu harita oylaması */
 .map-vote { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }

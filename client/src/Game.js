@@ -1806,7 +1806,8 @@ export class Game {
     if (w.CHARGE) return this.handleLaser(now);
     this.laserStart = 0; // lazerden başka silaha geçince dolum sıfırlanır
 
-    const trigger = w.AUTO ? input.mouseDown : input.mouseClicked;
+    // Dokunmatik HUD'da TEK modu: otomatik silah da her basışta bir atış yapar
+    const trigger = w.AUTO && !this.touchSemi ? input.mouseDown : input.mouseClicked;
     if (trigger) {
       if (wp.canFire(now)) this.fire(now);
       else if (
