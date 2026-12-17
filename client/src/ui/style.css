@@ -443,7 +443,7 @@ body.am-prop #weapons, body.am-prop #ammo, body.am-prop #crosshair { display: no
 #touch-ui [data-edit] { translate: var(--dx, 0) var(--dy, 0); scale: var(--s, 1); }
 .t-look { position: absolute; top: 0; right: 0; bottom: 0; width: 60%; }
 .t-stick { position: absolute; left: 0; bottom: 0; width: 40%; height: 62%; }
-#touch-ui.dead .t-weapons, #touch-ui.dead .eq, #touch-ui.dead .aim, #touch-ui.dead .jump, #touch-ui.dead .crouch, #touch-ui.dead .fire2, #touch-ui.dead .eye { opacity: 0.25; pointer-events: none; }
+#touch-ui.dead .t-weapons, #touch-ui.dead .eq, #touch-ui.dead .aim, #touch-ui.dead .jump, #touch-ui.dead .crouch { opacity: 0.25; pointer-events: none; }
 
 /* Joystick (sol alt): yarı saydam kesik mürekkep halkası + noktalı sarı tutamak; parmak değince oraya gelir */
 .t-base {
@@ -494,8 +494,6 @@ body.am-prop #weapons, body.am-prop #ammo, body.am-prop #crosshair { display: no
 .t-btn.fire svg { width: 72%; height: 72%; stroke-width: 1.6; }
 .t-btn.fire.on { background: radial-gradient(rgba(47, 39, 33, 0.2) 1.3px, transparent 1.6px) 0 0 / 6px 6px, #d65a4b; transform: translate(3px, 3px) scale(0.96); box-shadow: 1px 1px 0 var(--ink); }
 .t-btn.fire.on svg { transform: rotate(14deg) scale(1.08); }
-/* Sol ateş: joystick'in üstünde, iki başparmakla oynayanlar için */
-.t-btn.fire2 { width: calc(64 * var(--u)); height: calc(64 * var(--u)); left: calc(var(--sl) + 18 * var(--u)); bottom: calc(var(--sb) + 196 * var(--u)); right: auto; border-width: 3px; opacity: 0.9; }
 .t-btn.aim { width: calc(60 * var(--u)); height: calc(60 * var(--u)); right: calc(var(--sr) + 134 * var(--u)); bottom: calc(var(--sb) + 164 * var(--u)); }
 .t-btn.aim.latched { background: var(--dots), #8ecae6; }
 .t-btn.jump { right: calc(var(--sr) + 122 * var(--u)); bottom: calc(var(--sb) + 232 * var(--u)); }
@@ -517,13 +515,10 @@ body.am-prop #weapons, body.am-prop #ammo, body.am-prop #crosshair { display: no
 .t-btn.hook.cool .t-count { right: 50%; bottom: 50%; transform: translate(50%, 50%); background: var(--ink); color: var(--paper); }
 .t-btn.knife.active { box-shadow: 0 0 0 4px var(--paper), 4px 4px 0 4px var(--ink); }
 
-/* Sağ üst: skor, menü ve serbest bakış (mini harita HUD'dan buraya taşınır) */
+/* Sağ üst: skor ve menü (mini harita HUD'dan buraya taşınır) */
 .t-btn.top { width: calc(40 * var(--u)); height: calc(40 * var(--u)); top: var(--st); border-width: 2.5px; box-shadow: 2px 2px 0 var(--ink); }
 .t-btn.pause { right: calc(var(--sr) + 116 * var(--u)); }
 .t-btn.score { right: calc(var(--sr) + 162 * var(--u)); }
-.t-btn.eye { width: calc(48 * var(--u)); height: calc(48 * var(--u)); right: calc(var(--sr) + 120 * var(--u)); top: calc(var(--st) + 50 * var(--u)); }
-.t-btn.eye.latched { background: var(--dots), #8ecae6; transform: none; }
-body.free-look #crosshair { opacity: 0.25; }
 
 /* Sol üst: hayatta / leş sayaçları + takım listesi (küçük, yarı saydam) */
 .t-info { position: absolute; left: var(--sl); top: var(--st); width: calc(168 * var(--u)); pointer-events: none; transform-origin: top left; }

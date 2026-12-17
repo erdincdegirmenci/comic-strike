@@ -2,8 +2,8 @@
  * Telefon / tablet HUD'u ve ekran kontrolleri. Yerleşim mobil FPS düzenine göre, görünüm oyunun
  * çizgi roman stilinde:
  *   sol üst   : hayatta kalan / leş sayısı, takım listesi (ölü-diri, can)
- *   sol alt   : hareket joystick'i (sonuna kadar itince koşar) + sol ateş düğmesi
- *   sağ üst   : mini harita (HUD'dan), skor tablosu, menü, serbest bakış (göz)
+ *   sol alt   : hareket joystick'i (sonuna kadar itince koşar)
+ *   sağ üst   : mini harita (HUD'dan), skor tablosu, menü
  *   sağ orta  : ateş, nişan, zıpla, eğil
  *   alt orta  : can çubuğu, ana silah / tabanca kartları (resim, mermi), değiştir, doldur, OTO/TEK
  *   sağ alt   : bomba (adetli), bıçak, kanca (bekleme süreli), E
@@ -28,7 +28,6 @@ const ICONS = {
   use: S('<path class="fill-w" d="M8 21v-3.5L4.6 13c-.9-1.3 1-2.8 2.2-1.6L9 13.6V4.8c0-1.6 2.4-1.6 2.4 0V11V3.6c0-1.6 2.4-1.6 2.4 0V11V5c0-1.6 2.4-1.6 2.4 0v6.5V7.3c0-1.6 2.3-1.6 2.3 0V15c0 3-1.7 4.6-3 6z"/>'),
   score: S('<path class="fill-y" d="M7 3.5h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5H4c0 3 1.5 4.6 3.6 4.8M17 5h3c0 3-1.5 4.6-3.6 4.8M12 13v4M8 21h8M9.5 17.5h5"/>'),
   pause: S('<path class="fill-k" d="M6.5 4h4v16h-4zM13.5 4h4v16h-4z"/>'),
-  eye: S('<path class="fill-w" d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle class="fill-b" cx="12" cy="12" r="3.6"/><circle class="fill-k" cx="12" cy="12" r="1.5"/><path d="M4 3.5l1.5 2M12 1.5v2.2M20 3.5l-1.5 2"/>'),
   people: S('<circle class="fill-w" cx="8.5" cy="7.5" r="3.2"/><path class="fill-w" d="M2.5 20c0-4 2.7-6.5 6-6.5s6 2.5 6 6.5z"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M15.5 13.6c3.6-.6 6 1.8 6 5.4h-4.2"/>'),
   skull: S('<path class="fill-w" d="M12 2.5c-5 0-8 3.2-8 7.6 0 2.6 1.2 4.4 3 5.4V19h10v-3.5c1.8-1 3-2.8 3-5.4 0-4.4-3-7.6-8-7.6z"/><circle class="fill-k" cx="8.8" cy="10.5" r="1.9"/><circle class="fill-k" cx="15.2" cy="10.5" r="1.9"/><path d="M10 19v2.5M14 19v2.5M11.2 14.3l.8-1.4.8 1.4"/>'),
 };
@@ -37,7 +36,6 @@ const ICONS = {
 // Bunlar serbest duran düğmeler; silah paneli ve bilgi kutusu ayrıca kurulur.
 const BUTTONS = [
   ['fire', 'ATEŞ', 'mouse', 0, 'big fire'],
-  ['fire2', 'ATEŞ', 'mouse', 0, 'fire fire2'],
   ['aim', 'NİŞAN', 'mouse-toggle', 2, 'aim'],
   ['jump', 'ZIPLA', 'key', 'Space', 'jump'],
   ['crouch', 'EĞİL', 'toggle', 'KeyC', 'crouch'],
@@ -45,14 +43,13 @@ const BUTTONS = [
   ['knife', 'BIÇAK', 'tap', 'Digit3', 'knife eq'],
   ['hook', 'KANCA', 'tap', 'KeyF', 'hook eq'],
   ['use', 'E', 'tap', 'KeyE', 'use eq'],
-  ['eye', 'SERBEST BAKIŞ', 'eye', null, 'eye'],
   ['score', 'SKOR', 'key', 'Tab', 'score top'],
   ['pause', 'MENÜ', 'pause', null, 'pause top'],
 ];
 // Düzenleyicide taşınabilen parçalar (düğmeler + gruplar), görünen adlarıyla
 const EDITABLE = {
-  fire: 'ATEŞ', fire2: 'SOL ATEŞ', aim: 'NİŞAN', jump: 'ZIPLA', crouch: 'EĞİL', nade: 'BOMBA', knife: 'BIÇAK',
-  hook: 'KANCA', use: 'E TUŞU', eye: 'SERBEST BAKIŞ', score: 'SKOR', pause: 'MENÜ', weapons: 'SİLAH PANELİ',
+  fire: 'ATEŞ', aim: 'NİŞAN', jump: 'ZIPLA', crouch: 'EĞİL', nade: 'BOMBA', knife: 'BIÇAK',
+  hook: 'KANCA', use: 'E TUŞU', score: 'SKOR', pause: 'MENÜ', weapons: 'SİLAH PANELİ',
   info: 'TAKIM BİLGİSİ', stick: 'JOYSTICK',
 };
 const LAYOUT_KEY = 'comic-strike-hud-layout';
@@ -108,7 +105,7 @@ export class TouchControls {
       b.dataset.id = id;
       b.dataset.edit = id;
       b.setAttribute('aria-label', label);
-      b.innerHTML = ICONS[id === 'fire2' ? 'fire' : id];
+      b.innerHTML = ICONS[id];
       if (kind === 'nade' || id === 'hook') b.append(el('i', 't-count'));
       this.bindButton(b, kind, value);
       pad.append(b);
@@ -122,8 +119,6 @@ export class TouchControls {
     this.bindLook(look);
     // Ateş düğmelerine basılıyken parmak kaydırılırsa bakış da döner (mobil FPS alışkanlığı)
     this.bindLook(this.btn.fire, true);
-    this.bindLook(this.btn.fire2, true);
-    this.bindLook(this.btn.eye, true);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -264,8 +259,7 @@ export class TouchControls {
         if (kind === 'toggle') input.virtualKey(value, on);
         else input.virtualMouse(value, on);
         b.classList.toggle('latched', on);
-      } else if (kind === 'eye') this.freeLook(true);
-      else if (kind === 'pause') input.unlock();
+      } else if (kind === 'pause') input.unlock();
     };
     const up = (e) => {
       e.preventDefault();
@@ -273,29 +267,12 @@ export class TouchControls {
       if (this.editing) return;
       if (kind === 'key') input.virtualKey(value, false);
       else if (kind === 'mouse') input.virtualMouse(value, false);
-      else if (kind === 'eye') this.freeLook(false);
     };
     b.addEventListener('touchstart', down, { passive: false });
     b.addEventListener('touchend', up, { passive: false });
     b.addEventListener('touchcancel', up, { passive: false });
     b.addEventListener('mousedown', down);
     b.addEventListener('mouseup', up);
-  }
-
-  /** Serbest bakış: göz basılıyken etrafa bak, bırakınca bakış eski yönüne döner */
-  freeLook(on) {
-    const lp = this.game?.local;
-    if (!lp) return;
-    if (on) {
-      this.eyeFrom = [lp.yaw, lp.pitch];
-      this.btn.eye.classList.add('latched');
-      document.body.classList.add('free-look');
-    } else if (this.eyeFrom) {
-      [lp.yaw, lp.pitch] = this.eyeFrom;
-      this.eyeFrom = null;
-      this.btn.eye.classList.remove('latched');
-      document.body.classList.remove('free-look');
-    }
   }
 
   /** Silah kartı: o yuvadaki silahı ele al (zaten eldeyse dokunuş şarjör değiştirir) */
@@ -416,7 +393,6 @@ export class TouchControls {
     }
     this.toggles.clear();
     for (const b of this.root.querySelectorAll('.latched')) b.classList.remove('latched');
-    if (this.eyeFrom) this.freeLook(false);
   }
 
   /** Değişen parçayı yeniden çiz (key aynıysa dokunma) */
