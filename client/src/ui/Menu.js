@@ -417,6 +417,10 @@ export class Menu {
         return this.show('controls');
       case 'loadout':
         return this.openLoadout();
+      case 'hud-edit':
+        // Dokunmatik HUD düzenleyici: menü gizlenir, bitince duraklatma menüsüne dönülür
+        this.show('none');
+        return this.touch?.edit(() => this.show('pause'));
       case 'loadout-done':
         if (!this.game.active) return this.show('main');
         return this.resume();
