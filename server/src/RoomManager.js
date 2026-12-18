@@ -1,6 +1,7 @@
 import { MSG } from '@comic-strike/shared/protocol.js';
 import { CHARACTER_IDS } from '@comic-strike/shared/constants.js';
 import { Room } from './Room.js';
+import { notifyRoomCreated } from './telegram.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // karışan karakterler (0/O, 1/I) yok
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 50; // aynı anda en fazla oda (sunucu belleği / işlemcisi korunur)
@@ -126,6 +127,8 @@ export class RoomManager {
       const room = this.createRoom(!password, { password, ff: !!data?.ff });
       room.addPlayer(socket, cleanName(data?.name), cleanChar(data?.char), data?.loadout);
       reply(cb)({ ok: true, code: room.code });
+      // Oda kuruldu ve kurucu içeride: Telegram grubuna haber ver (arka planda, yanıtı bekletmez)
+      notifyRoomCreated(room, socket);
     });
 
     socket.on(MSG.JOIN_ROOM, (data, cb) => {
@@ -152,9 +155,12 @@ export class RoomManager {
       this.leave(socket);
       let room = [...this.rooms.values()].find((r) => r.isPublic && !r.password && r.canJoin());
       if (!room && this.rooms.size >= MAX_ROOMS) return reply(cb)({ ok: false, error: 'Sunucu dolu, biraz sonra dene.' });
+      const created = !room;
       if (!room) room = this.createRoom(true);
       room.addPlayer(socket, cleanName(data?.name), cleanChar(data?.char), data?.loadout);
       reply(cb)({ ok: true, code: room.code });
+      // Hızlı oyna yeni oda açtıysa o da bildirilir (var olan odaya girişte bildirim yok)
+      if (created) notifyRoomCreated(room, socket);
     });
 
     socket.on(MSG.LEAVE_ROOM, () => this.leave(socket));

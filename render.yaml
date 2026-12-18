@@ -12,3 +12,8 @@ services:
         value: "22"
       - key: MIN_PLAYERS
         value: "2"
+      # Telegram oda bildirimi (yoksa bildirim kapalı, oyun normal çalışır)
+      - key: TELEGRAM_CHAT_ID
+        value: "-5512793074"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false # gizli: değeri Render panelinden girilir, depoya yazılmaz

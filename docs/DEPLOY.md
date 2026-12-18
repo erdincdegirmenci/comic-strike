@@ -21,6 +21,19 @@ Oyun tek bir Node.js uygulamasıdır: aynı sunucu hem oyun dosyalarını hem So
 
 > Ücretsiz katmanda sunucu 15 dakika kullanılmazsa uyur. İlk açılış yaklaşık 1 dakika sürebilir.
 
+## Telegram oda bildirimi
+
+Biri oyunda yeni oda kurduğunda (ODA KUR, ya da HIZLI OYNA boş oda bulamayıp yeni oda açtığında) Comic Strike Telegram grubuna mesaj gider: oda adı ve kodu, kuran oyuncu, oyuncu sayısı (ör. 1 / 8) ve odaya doğrudan götüren bağlantı (`https://comic-strike.onrender.com/?oda=KOD`). Bağlantıya tıklayan oyunda katılma ekranını kod dolu bulur, KATIL'a basması yeterlidir. Şifreli odalarda mesajda şifre yer almaz.
+
+1. Telegram'da **@BotFather** → `/newbot` ile bot oluştur, verdiği jetonu (token) sakla.
+2. Botu **Comic Strike** grubuna ekle (mesaj gönderebilmesi için üye olmalı).
+3. Render → servis → **Environment** → şu değişkenleri ekle:
+   - `TELEGRAM_BOT_TOKEN` = BotFather'ın verdiği jeton (gizli; depoya yazma)
+   - `TELEGRAM_CHAT_ID` = `-5512793074` (`render.yaml` ile kurulduysa zaten tanımlıdır)
+4. Kaydet; Render servisi yeniden başlatır. Logda `[telegram] Oda bildirimi açık.` görünmeli.
+
+Değişkenlerden biri yoksa logda `[telegram] Oda bildirimi kapalı: ... tanımlı değil` yazar, oyun normal çalışır. Telegram'a ulaşılamazsa ya da hata dönerse oda yine kurulur, sebep logda `[telegram] KOD bildirimi gönderilemedi: ...` satırıyla görünür (jeton loglara yazılmaz). Gönderim oda kurma yanıtını bekletmez.
+
 ## Seçenek B: Railway / Fly.io / kendi VPS'in
 Aynı iki komut yeterli:
 ```
