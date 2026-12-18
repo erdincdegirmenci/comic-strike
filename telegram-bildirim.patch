@@ -1,0 +1,253 @@
+--- /dev/null
++++ b/server/src/telegram.js
+@@ -0,0 +1,127 @@
++/**
++ * Telegram oda bildirimi: biri yeni oda kurduğunda Comic Strike Telegram grubuna mesaj atar.
++ *
++ * Ayarlar ortam değişkenlerinden okunur (koda yazılmaz):
++ *   TELEGRAM_BOT_TOKEN  BotFather'ın verdiği bot jetonu (gizli)
++ *   TELEGRAM_CHAT_ID    mesajın gideceği grup (ör. -5512793074)
++ *   PUBLIC_URL          (isteğe bağlı) oyunun herkese açık adresi; yoksa Render'ın verdiği
++ *                       RENDER_EXTERNAL_URL, o da yoksa odayı kuranın bağlandığı adres kullanılır
++ * İkisinden biri eksikse bildirim kapalıdır; oyun normal çalışır, açılışta bir kez log yazılır.
++ *
++ * Gönderim oda kurma yanıtını bekletmez (arka planda), hata olursa sadece loga yazılır. Jeton
++ * hiçbir logda geçmez (Telegram'ın hata metni de jetonu içermez; yine de maskelenir).
++ */
++
++const API = (process.env.TELEGRAM_API_URL || 'https://api.telegram.org').replace(/\/+$/, ''); // testte sahte sunucu verilebilir
++const TIMEOUT_MS = 8000;
++const LINE = '━━━━━━━━━━━━━━';
++
++const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
++const chatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
++const enabled = Boolean(token && chatId && typeof fetch === 'function');
++
++if (!token || !chatId) {
++  const missing = [!token && 'TELEGRAM_BOT_TOKEN', !chatId && 'TELEGRAM_CHAT_ID'].filter(Boolean).join(', ');
++  console.log(`[telegram] Oda bildirimi kapalı: ${missing} tanımlı değil (oyun normal çalışır).`);
++} else if (typeof fetch !== 'function') {
++  console.warn('[telegram] Oda bildirimi kapalı: bu Node.js sürümünde fetch yok (Node 18+ gerekir).');
++} else {
++  console.log('[telegram] Oda bildirimi açık.');
++}
++
++/** Hata metinlerinden jetonu çıkar (log güvenliği) */
++const mask = (s) => (token ? String(s).split(token).join('***') : String(s));
++/** Ağ hatasında asıl sebebi de yaz (ör. ENOTFOUND, ECONNREFUSED) */
++const why = (err) => {
++  const cause = err?.cause?.code || err?.cause?.message;
++  return mask(`${err?.message ?? err}${cause ? ` (${cause})` : ''}`);
++};
++
++/** Telegram HTML biçimi için özel karakterler */
++const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++
++/** Davet bağlantısı: istemci ?oda=KOD görünce katılma ekranını kod dolu açar */
++function joinUrl(code, socket) {
++  let base = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').trim();
++  if (!base && socket) {
++    const h = socket.handshake?.headers ?? {};
++    const host = h['x-forwarded-host'] || h.host;
++    const proto = String(h['x-forwarded-proto'] || (socket.handshake?.secure ? 'https' : 'http')).split(',')[0].trim();
++    if (host) base = `${proto}://${host}`;
++  }
++  if (!base) return null;
++  return `${base.replace(/\/+$/, '')}/?oda=${encodeURIComponent(code)}`;
++}
++
++function buildMessage({ roomName, code, host, players, max, locked, url }) {
++  return [
++    '🎮 <b>COMIC STRIKE – YENİ ODA AÇILDI!</b>',
++    '',
++    LINE,
++    '',
++    `🏠 <b>Oda Adı:</b> ${esc(roomName)} (Kod: <code>${esc(code)}</code>)`,
++    '',
++    `👤 <b>Odayı Kuran:</b> ${esc(host)}`,
++    '',
++    `👥 <b>Oyuncular:</b> ${players} / ${max}`,
++    '',
++    '🟢 <b>Durum:</b> Oyuncu bekleniyor',
++    ...(locked ? ['', '🔒 Şifreli oda: şifreyi odayı kurandan iste'] : []),
++    '',
++    LINE,
++    '',
++    '🚀 Hemen katıl ve oyuna başla!',
++    '',
++    url ? `🔗 <b>ODAYA KATIL:</b> ${esc(url)}` : `🔗 <b>ODAYA KATIL:</b> oyunda ODAYA KATIL → <code>${esc(code)}</code>`,
++  ].join('\n');
++}
++
++async function send(text, url) {
++  const body = {
++    chat_id: chatId,
++    text,
++    parse_mode: 'HTML',
++    link_preview_options: { is_disabled: true },
++  };
++  // Tıklanabilir düğme: Telegram sadece https bağlantı kabul eder (yerel denemede eklenmez)
++  if (url?.startsWith('https://')) body.reply_markup = { inline_keyboard: [[{ text: '🎮 ODAYA KATIL', url }]] };
++  const res = await fetch(`${API}/bot${token}/sendMessage`, {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify(body),
++    signal: AbortSignal.timeout(TIMEOUT_MS),
++  });
++  let data = null;
++  try {
++    data = await res.json();
++  } catch {
++    /* gövde JSON değil */
++  }
++  if (!res.ok || !data?.ok) {
++    const desc = data?.description ?? `HTTP ${res.status}`;
++    const retry = data?.parameters?.retry_after ? ` (${data.parameters.retry_after} sn sonra tekrar denenebilir)` : '';
++    throw new Error(`${desc}${retry}`);
++  }
++}
++
++/**
++ * Oda başarıyla kurulduktan sonra çağrılır. Aynı oda için yalnızca bir kez gönderir.
++ * Asla hata fırlatmaz ve beklenmez: oda kurma akışını etkilemez.
++ */
++export function notifyRoomCreated(room, socket) {
++  if (!enabled || !room || room.telegramNotified) return;
++  room.telegramNotified = true; // mükerrer bildirim engeli (oda nesnesine bağlı; kod sonra başka odaya verilse de karışmaz)
++  try {
++    const info = room.listing();
++    const host = room.players.get(room.hostId)?.name ?? info.name;
++    const url = joinUrl(room.code, socket);
++    const text = buildMessage({
++      roomName: info.name, code: room.code, host, players: info.players, max: info.max, locked: info.locked, url,
++    });
++    send(text, url)
++      .then(() => console.log(`[telegram] ${room.code} odası bildirildi.`))
++      .catch((err) => console.warn(`[telegram] ${room.code} bildirimi gönderilemedi: ${why(err)}`));
++  } catch (err) {
++    console.warn(`[telegram] ${room.code} bildirimi hazırlanamadı: ${why(err)}`);
++  }
++}
+--- a/server/src/RoomManager.js
++++ b/server/src/RoomManager.js
+@@ -1,6 +1,7 @@
+ import { MSG } from '@comic-strike/shared/protocol.js';
+ import { CHARACTER_IDS } from '@comic-strike/shared/constants.js';
+ import { Room } from './Room.js';
++import { notifyRoomCreated } from './telegram.js';
+ 
+ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // karışan karakterler (0/O, 1/I) yok
+ const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 50; // aynı anda en fazla oda (sunucu belleği / işlemcisi korunur)
+@@ -126,6 +127,8 @@
+       const room = this.createRoom(!password, { password, ff: !!data?.ff });
+       room.addPlayer(socket, cleanName(data?.name), cleanChar(data?.char), data?.loadout);
+       reply(cb)({ ok: true, code: room.code });
++      // Oda kuruldu ve kurucu içeride: Telegram grubuna haber ver (arka planda, yanıtı bekletmez)
++      notifyRoomCreated(room, socket);
+     });
+ 
+     socket.on(MSG.JOIN_ROOM, (data, cb) => {
+@@ -152,9 +155,12 @@
+       this.leave(socket);
+       let room = [...this.rooms.values()].find((r) => r.isPublic && !r.password && r.canJoin());
+       if (!room && this.rooms.size >= MAX_ROOMS) return reply(cb)({ ok: false, error: 'Sunucu dolu, biraz sonra dene.' });
++      const created = !room;
+       if (!room) room = this.createRoom(true);
+       room.addPlayer(socket, cleanName(data?.name), cleanChar(data?.char), data?.loadout);
+       reply(cb)({ ok: true, code: room.code });
++      // Hızlı oyna yeni oda açtıysa o da bildirilir (var olan odaya girişte bildirim yok)
++      if (created) notifyRoomCreated(room, socket);
+     });
+ 
+     socket.on(MSG.LEAVE_ROOM, () => this.leave(socket));
+--- a/client/src/ui/Menu.js
++++ b/client/src/ui/Menu.js
+@@ -468,6 +468,24 @@
+     }
+   }
+ 
++  /**
++   * Davet bağlantısı (?oda=KOD, ör. Telegram bildiriminden): katılma ekranı kod dolu açılır, oyuncu
++   * isim / karakterini değiştirmek isterse GERİ ile ana menüye dönebilir. Parametre adresten silinir.
++   */
++  openInvite() {
++    const url = new URL(location.href);
++    const code = (url.searchParams.get('oda') ?? '').trim().toUpperCase();
++    if (!url.searchParams.has('oda')) return;
++    url.searchParams.delete('oda');
++    history.replaceState(null, '', url.pathname + url.search + url.hash);
++    if (!/^[A-Z0-9]{4,8}$/.test(code)) return;
++    this.playerName();
++    this.show('join');
++    $('inp-code').value = code;
++    $('inp-join-pass').value = '';
++    this.msg('join-msg', 'Davet edildin! Odaya girmek için KATIL\'a bas.', false);
++  }
++
+   /** Odaya gir; şifre gerekiyorsa katılma ekranında şifre alanını aç */
+   async joinRoom(code, password, msgId) {
+     if (this.busy) return;
+--- a/client/src/main.js
++++ b/client/src/main.js
+@@ -78,6 +78,7 @@
+     console.warn('Silah ikonları oluşturulamadı', err);
+   }
+   menu.show('main');
++  menu.openInvite(); // ?oda=KOD davet bağlantısı
+   menu.touch = touch; // duraklatma menüsündeki HUD'U DÜZENLE için
+   window.__comic = { game, menu, view, touch }; // tarayıcı konsolundan hata ayıklamak için
+ 
+--- a/client/src/i18n_strings.js
++++ b/client/src/i18n_strings.js
+@@ -302,6 +302,7 @@
+   'SAKLAN / BUL': 'HIDE / SEEK',
+   SAKLANANLAR: 'HIDERS',
+   ARAYANLAR: 'SEEKERS',
++  "Davet edildin! Odaya girmek için KATIL'a bas.": 'You are invited! Press JOIN to enter the room.',
+   // Dokunmatik HUD
+   HAYATTA: 'ALIVE',
+   'LEŞ': 'KILLS',
+--- a/render.yaml
++++ b/render.yaml
+@@ -12,3 +12,8 @@
+         value: "22"
+       - key: MIN_PLAYERS
+         value: "2"
++      # Telegram oda bildirimi (yoksa bildirim kapalı, oyun normal çalışır)
++      - key: TELEGRAM_CHAT_ID
++        value: "-5512793074"
++      - key: TELEGRAM_BOT_TOKEN
++        sync: false # gizli: değeri Render panelinden girilir, depoya yazılmaz
+--- a/README.md
++++ b/README.md
+@@ -309,6 +309,8 @@
+ - `MIN_PLAYERS`: maçı başlatmak için en az oyuncu (varsayılan 1; gerçek maçlar için 4)
+ - `MAX_ROOMS`: aynı anda açık olabilecek en fazla oda (varsayılan 50)
+ - `ALLOWED_ORIGINS`: oyuna bağlanabilecek ek site adresleri, virgülle (ör. `https://oyunum.example.com`). Boşsa sadece oyunun kendi adresi bağlanabilir.
++- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: biri yeni oda kurduğunda Telegram grubuna bildirim gider (oda adı, kurucu, oyuncu sayısı, `?oda=KOD` davet bağlantısı). İkisinden biri yoksa bildirim kapalıdır, oyun normal çalışır. Ayrıntı: [docs/DEPLOY.md](docs/DEPLOY.md#telegram-oda-bildirimi)
++- `PUBLIC_URL`: (isteğe bağlı) davet bağlantılarında kullanılacak adres; Render'da gerekmez (`RENDER_EXTERNAL_URL` kendiliğinden kullanılır)
+ 
+ ## Güvenlik
+ 
+--- a/docs/DEPLOY.md
++++ b/docs/DEPLOY.md
+@@ -21,6 +21,19 @@
+ 
+ > Ücretsiz katmanda sunucu 15 dakika kullanılmazsa uyur. İlk açılış yaklaşık 1 dakika sürebilir.
+ 
++## Telegram oda bildirimi
++
++Biri oyunda yeni oda kurduğunda (ODA KUR, ya da HIZLI OYNA boş oda bulamayıp yeni oda açtığında) Comic Strike Telegram grubuna mesaj gider: oda adı ve kodu, kuran oyuncu, oyuncu sayısı (ör. 1 / 8) ve odaya doğrudan götüren bağlantı (`https://comic-strike.onrender.com/?oda=KOD`). Bağlantıya tıklayan oyunda katılma ekranını kod dolu bulur, KATIL'a basması yeterlidir. Şifreli odalarda mesajda şifre yer almaz.
++
++1. Telegram'da **@BotFather** → `/newbot` ile bot oluştur, verdiği jetonu (token) sakla.
++2. Botu **Comic Strike** grubuna ekle (mesaj gönderebilmesi için üye olmalı).
++3. Render → servis → **Environment** → şu değişkenleri ekle:
++   - `TELEGRAM_BOT_TOKEN` = BotFather'ın verdiği jeton (gizli; depoya yazma)
++   - `TELEGRAM_CHAT_ID` = `-5512793074` (`render.yaml` ile kurulduysa zaten tanımlıdır)
++4. Kaydet; Render servisi yeniden başlatır. Logda `[telegram] Oda bildirimi açık.` görünmeli.
++
++Değişkenlerden biri yoksa logda `[telegram] Oda bildirimi kapalı: ... tanımlı değil` yazar, oyun normal çalışır. Telegram'a ulaşılamazsa ya da hata dönerse oda yine kurulur, sebep logda `[telegram] KOD bildirimi gönderilemedi: ...` satırıyla görünür (jeton loglara yazılmaz). Gönderim oda kurma yanıtını bekletmez.
++
+ ## Seçenek B: Railway / Fly.io / kendi VPS'in
+ Aynı iki komut yeterli:
+ ```

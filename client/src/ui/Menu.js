@@ -468,6 +468,24 @@ export class Menu {
     }
   }
 
+  /**
+   * Davet bağlantısı (?oda=KOD, ör. Telegram bildiriminden): katılma ekranı kod dolu açılır, oyuncu
+   * isim / karakterini değiştirmek isterse GERİ ile ana menüye dönebilir. Parametre adresten silinir.
+   */
+  openInvite() {
+    const url = new URL(location.href);
+    const code = (url.searchParams.get('oda') ?? '').trim().toUpperCase();
+    if (!url.searchParams.has('oda')) return;
+    url.searchParams.delete('oda');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return;
+    this.playerName();
+    this.show('join');
+    $('inp-code').value = code;
+    $('inp-join-pass').value = '';
+    this.msg('join-msg', 'Davet edildin! Odaya girmek için KATIL\'a bas.', false);
+  }
+
   /** Odaya gir; şifre gerekiyorsa katılma ekranında şifre alanını aç */
   async joinRoom(code, password, msgId) {
     if (this.busy) return;

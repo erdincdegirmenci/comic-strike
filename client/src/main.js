@@ -78,6 +78,7 @@ async function boot() {
     console.warn('Silah ikonları oluşturulamadı', err);
   }
   menu.show('main');
+  menu.openInvite(); // ?oda=KOD davet bağlantısı
   menu.touch = touch; // duraklatma menüsündeki HUD'U DÜZENLE için
   window.__comic = { game, menu, view, touch }; // tarayıcı konsolundan hata ayıklamak için
 

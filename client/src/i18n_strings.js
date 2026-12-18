@@ -302,6 +302,7 @@ export const TR_EN = {
   'SAKLAN / BUL': 'HIDE / SEEK',
   SAKLANANLAR: 'HIDERS',
   ARAYANLAR: 'SEEKERS',
+  "Davet edildin! Odaya girmek için KATIL'a bas.": 'You are invited! Press JOIN to enter the room.',
   // Dokunmatik HUD
   HAYATTA: 'ALIVE',
   'LEŞ': 'KILLS',
